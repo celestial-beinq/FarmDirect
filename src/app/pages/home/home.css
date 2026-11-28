@@ -825,8 +825,8 @@
   width: 26px;
   height: 26px;
   border-radius: 50%;
-  background: rgba(239, 68, 68, 0.2);
-  color: #fca5a5;
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--white);
 }
 
 /* ---------- In season now ---------- */
