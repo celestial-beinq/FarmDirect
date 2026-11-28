@@ -199,23 +199,35 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
           </p>
         </div>
         <div class="seasons">
-          @for (s of seasons; track s.name) {
+          @for (s of seasons; track s.name; let i = $index) {
             <article class="season" [class.is-now]="s === now">
-              <img [src]="s.image | photo: 600" alt="" loading="lazy" />
-              <div class="season__body">
-                <p class="season__months">
-                  {{ monthsLabel(s.months) }}
+              <div class="season__media">
+                <img [src]="s.image | photo: 600" alt="" loading="lazy" />
+                <div class="season__scrim" aria-hidden="true"></div>
+                <div class="season__badges">
+                  <span class="season__months-pill">{{ monthsLabel(s.months) }}</span>
                   @if (s === now) {
-                    <span class="season__now">In season now</span>
+                    <span class="season__now">
+                      <span class="season__dot" aria-hidden="true"></span>
+                      In season now
+                    </span>
                   }
-                </p>
-                <h3>{{ s.name }}</h3>
-                <p>{{ s.note }}</p>
-                <ul>
-                  @for (food of s.foods; track food) {
-                    <li class="chip">{{ food }}</li>
-                  }
-                </ul>
+                </div>
+              </div>
+              <div class="season__body">
+                <div class="season__copy">
+                  <span class="season__quarter">Season 0{{ i + 1 }}</span>
+                  <h3>{{ s.name }}</h3>
+                  <p>{{ s.note }}</p>
+                </div>
+                <div class="season__foods">
+                  <span class="season__foods-label">Peak harvest</span>
+                  <ul>
+                    @for (food of s.foods; track food) {
+                      <li>{{ food }}</li>
+                    }
+                  </ul>
+                </div>
               </div>
             </article>
           }
@@ -710,69 +722,194 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
     .seasons {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 20px;
+      gap: 18px;
+      align-items: stretch;
     }
 
     .season {
+      display: flex;
+      flex-direction: column;
       background: var(--white);
-      border-radius: var(--radius);
+      border-radius: 18px;
       overflow: hidden;
-      border: 2px solid transparent;
+      border: 1px solid var(--line);
+      box-shadow: 0 4px 18px rgba(18, 40, 26, 0.04);
+      transition:
+        transform 0.28s cubic-bezier(0.16, 1, 0.3, 1),
+        box-shadow 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .season:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 16px 32px -8px rgba(18, 40, 26, 0.12);
     }
 
     .season.is-now {
+      background: var(--green-900);
       border-color: var(--green-900);
-      box-shadow: var(--shadow);
+      color: var(--white);
+      box-shadow: 0 18px 36px -10px rgba(18, 40, 26, 0.28);
     }
 
-    .season img {
+    .season__media {
+      position: relative;
+      aspect-ratio: 16 / 10;
+      overflow: hidden;
+      background: var(--sand);
+    }
+
+    .season__media img {
       width: 100%;
-      aspect-ratio: 4 / 3;
+      height: 100%;
       object-fit: cover;
+      transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
     }
 
-    .season__body {
-      padding: 18px;
+    .season:hover .season__media img {
+      transform: scale(1.05);
     }
 
-    .season__months {
+    .season__scrim {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(18, 40, 26, 0.36) 0%, transparent 55%);
+      pointer-events: none;
+    }
+
+    .season__badges {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
-      gap: 8px;
-      font-size: 0.78rem;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .season__months-pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(18, 40, 26, 0.78);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: var(--white);
+      font-size: 0.7rem;
       font-weight: 700;
-      color: var(--muted);
+      letter-spacing: 0.05em;
       text-transform: uppercase;
-      letter-spacing: 0.04em;
     }
 
     .season__now {
-      padding: 2px 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
       border-radius: 999px;
       background: var(--lime);
-      color: var(--ink);
-      text-transform: none;
-      letter-spacing: 0;
+      color: var(--green-900);
+      font-size: 0.7rem;
+      font-weight: 800;
+      letter-spacing: 0.01em;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);
+    }
+
+    .season__dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--green-900);
+    }
+
+    .season__body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 18px 18px 20px;
+    }
+
+    .season__quarter {
+      display: inline-block;
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .season.is-now .season__quarter {
+      color: var(--lime);
     }
 
     .season h3 {
-      margin: 6px 0 8px;
-      font-size: 1.05rem;
+      margin: 4px 0 8px;
+      font-size: 1.08rem;
+      line-height: 1.25;
     }
 
-    .season p {
-      font-size: 0.88rem;
-      color: #3c453e;
+    .season__copy p {
+      font-size: 0.875rem;
+      line-height: 1.55;
+      color: #465048;
+    }
+
+    .season.is-now .season__copy p {
+      color: rgba(255, 255, 255, 0.82);
+    }
+
+    .season__foods {
+      margin-top: auto;
+      padding-top: 14px;
+      margin-bottom: 0;
+      border-top: 1px dashed var(--line);
+    }
+
+    .season__copy {
+      margin-bottom: 16px;
+    }
+
+    .season.is-now .season__foods {
+      border-top-color: rgba(255, 255, 255, 0.18);
+    }
+
+    .season__foods-label {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .season.is-now .season__foods-label {
+      color: rgba(207, 232, 110, 0.88);
     }
 
     .season ul {
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
-      margin: 14px 0 0;
+      margin: 0;
       padding: 0;
       list-style: none;
+    }
+
+    .season li {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--cream);
+      border: 1px solid var(--line);
+      color: var(--ink);
+      font-size: 0.74rem;
+      font-weight: 600;
+    }
+
+    .season.is-now li {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.16);
+      color: var(--white);
     }
 
     /* CTA */
@@ -801,7 +938,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
       gap: 12px;
     }
 
-    @media (max-width: 1000px) {
+    @media (max-width: 1024px) {
       .concerns {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
