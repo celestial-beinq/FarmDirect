@@ -2426,10 +2426,6 @@ export class Login implements OnInit, OnDestroy {
   protected async loginAsDemo(role: 'customer' | 'farmer' | 'admin'): Promise<void> {
     if (!this.debugMode) return;
     this.auth.signInDemo(role);
-    if (role === 'customer' && this.next() === 'basket') {
-      await this.router.navigate(['/basket']);
-    } else {
-      await this.router.navigateByUrl(this.auth.homePath());
-    }
+    await this.router.navigateByUrl(this.postLoginDestination());
   }
 }

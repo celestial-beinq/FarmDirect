@@ -763,18 +763,24 @@ export class StoreService {
   private async callFunction<T>(
     name: string,
     body: unknown,
-  ): Promise<{ data?: T; error?: string }> {
+  ): Promise<{ data?: T; error?: string; status?: number }> {
     const client = this.supabase.client;
     if (!client) return { error: 'The server is not set up yet.' };
     const { data, error } = await client.functions.invoke(name, { body: body as object });
     if (!error) return { data: data as T };
+    const context = (error as { context?: Response }).context;
+    const status = context?.status;
     try {
-      const details = await (error as { context?: Response }).context?.json();
-      if (details?.error) return { error: details.error };
+      const details = await context?.json();
+      const serverMsg = details?.error ?? details?.message ?? details?.msg;
+      if (serverMsg) return { error: String(serverMsg), status };
     } catch {
       // The response was not JSON; fall through to the generic message.
     }
-    return { error: friendlyError(error) };
+    if (status === 401) {
+      return { error: 'Your session has expired. Please sign in to continue.', status };
+    }
+    return { error: friendlyError(error), status };
   }
 
   /**
@@ -851,13 +857,43 @@ export class StoreService {
   /** Asks the server to confirm with Paystack that a payment went through. */
   verifyPayment(
     reference: string,
-  ): Promise<{ data?: { status: 'success' | 'pending' | 'failed' }; error?: string }> {
+  ): Promise<{ data?: { status: 'success' | 'pending' | 'failed' }; error?: string; status?: number }> {
     if (!this.supabase.client || reference.startsWith('DEMO-')) {
       return Promise.resolve({ data: { status: 'success' as const } });
     }
     return this.callFunction<{ status: 'success' | 'pending' | 'failed' }>('verify-payment', {
       reference,
     });
+  }
+
+  /**
+   * Re-checks the signed-in customer's recent pending payments against Paystack
+   * so orders stuck on "Awaiting payment" recover automatically on login.
+   */
+  async reconcilePendingPayments(): Promise<number> {
+    const client = this.supabase.client;
+    const uid = this.auth.userId();
+    if (!client || !uid) return 0;
+
+    const { data: pending, error } = await client
+      .from('payments')
+      .select('reference')
+      .eq('customer_id', uid)
+      .eq('status', 'pending')
+      .order('created_at', { ascending: false })
+      .limit(5);
+    if (error || !pending?.length) return 0;
+
+    let confirmed = 0;
+    for (const row of pending) {
+      if (!row.reference) continue;
+      const res = await this.verifyPayment(row.reference);
+      if (res.data?.status === 'success') confirmed += 1;
+    }
+    if (confirmed > 0) {
+      await this.refresh();
+    }
+    return confirmed;
   }
 
   /* ----------------------------- Reviews ----------------------------- */
