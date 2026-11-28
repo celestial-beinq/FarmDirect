@@ -119,8 +119,20 @@ interface EmailRecipient {
   name?: string;
 }
 
+function stripOuterQuotes(value: string): string {
+  const trimmed = value.trim();
+  if (
+    trimmed.length >= 2 &&
+    ((trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+      (trimmed.startsWith("'") && trimmed.endsWith("'")))
+  ) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
+
 function parseSender(rawFrom: string, fallbackName = 'FarmDirect'): { name: string; email: string } | null {
-  const trimmed = rawFrom.trim();
+  const trimmed = stripOuterQuotes(rawFrom);
   const named = trimmed.match(/^(.+?)\s*<([^<>]+)>$/);
   if (named) {
     const email = named[2].trim();
@@ -128,7 +140,7 @@ function parseSender(rawFrom: string, fallbackName = 'FarmDirect'): { name: stri
     return EMAIL_PATTERN.test(email) ? { name, email } : null;
   }
   if (EMAIL_PATTERN.test(trimmed)) {
-    const name = (Deno.env.get('EMAIL_FROM_NAME') ?? fallbackName).trim() || fallbackName;
+    const name = stripOuterQuotes(Deno.env.get('EMAIL_FROM_NAME') ?? '') || fallbackName;
     return { name, email: trimmed };
   }
   return null;
@@ -136,7 +148,9 @@ function parseSender(rawFrom: string, fallbackName = 'FarmDirect'): { name: stri
 
 function firstEnv(...names: string[]): string {
   for (const name of names) {
-    const val = Deno.env.get(name)?.trim();
+    const raw = Deno.env.get(name);
+    if (!raw) continue;
+    const val = stripOuterQuotes(raw);
     if (val) return val;
   }
   return '';
@@ -147,11 +161,10 @@ async function sendEmail(payload: {
   subject: string;
   html: string;
   text: string;
-}): Promise<void> {
+}): Promise<boolean> {
   const apiKey = firstEnv('BREVO_API_KEY', 'BREVO_KEY', 'SENDINBLUE_API_KEY');
-  const sender = parseSender(
-    firstEnv('EMAIL_FROM', 'BREVO_SENDER_EMAIL', 'SENDER_EMAIL', 'MAIL_FROM', 'FROM_EMAIL'),
-  );
+  const rawFrom = firstEnv('EMAIL_FROM', 'BREVO_SENDER_EMAIL', 'SENDER_EMAIL', 'MAIL_FROM', 'FROM_EMAIL');
+  const sender = parseSender(rawFrom);
 
   const seen = new Set<string>();
   const recipients: EmailRecipient[] = [];
@@ -162,40 +175,91 @@ async function sendEmail(payload: {
     recipients.push(r.name?.trim() ? { email, name: r.name.trim().slice(0, 120) } : { email });
   }
 
-  if (recipients.length === 0) return;
+  if (recipients.length === 0) return false;
   if (!apiKey || !sender) {
+    const missing = [
+      !apiKey ? 'BREVO_API_KEY' : '',
+      !sender ? (rawFrom ? 'valid EMAIL_FROM' : 'EMAIL_FROM') : '',
+    ].filter(Boolean);
     console.warn(
-      `[notifications] Brevo email skipped for "${payload.subject}" (set BREVO_API_KEY and EMAIL_FROM via \`supabase secrets set\`).`,
+      `[notifications] Brevo email skipped for "${payload.subject}" (missing/invalid ${missing.join(' and ')} via \`supabase secrets set\`).`,
     );
-    return;
+    return false;
+  }
+  if (apiKey.startsWith('xsmtpsib-')) {
+    console.error(
+      `[notifications] BREVO_API_KEY starts with "xsmtpsib-" (an SMTP key). Use a Brevo v3 API key starting with "xkeysib-".`,
+    );
+    return false;
   }
 
-  const response = await fetch('https://api.brevo.com/v3/smtp/email', {
-    method: 'POST',
-    headers: {
-      accept: 'application/json',
-      'api-key': apiKey,
-      'content-type': 'application/json',
-    },
-    body: JSON.stringify({
-      sender,
-      to: recipients,
-      subject: payload.subject,
-      htmlContent: payload.html,
-      textContent: payload.text,
-    }),
-  });
+  try {
+    const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'api-key': apiKey,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        sender,
+        to: recipients,
+        subject: payload.subject,
+        htmlContent: payload.html,
+        textContent: payload.text,
+      }),
+    });
 
-  if (!response.ok) {
-    const errText = await response.text().catch(() => '');
-    console.error(`[notifications] Brevo API failed (${response.status}):`, errText.slice(0, 400));
+    if (!response.ok) {
+      const errText = await response.text().catch(() => '');
+      const hint =
+        response.status === 401
+          ? ' (Verify BREVO_API_KEY and disable IP blocking or authorize server IPs under Brevo -> Security -> Authorized IPs.)'
+          : response.status === 400
+            ? ' (Ensure EMAIL_FROM is a verified sender/domain in Brevo -> Senders & IP.)'
+            : '';
+      console.error(`[notifications] Brevo API failed (${response.status}): ${errText.slice(0, 400)}${hint}`);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.error(`[notifications] Brevo network error for "${payload.subject}":`, err);
+    return false;
   }
+}
+
+const PROFILE_COLS_WITH_SETTINGS = 'id, role, full_name, email, status, settings';
+const PROFILE_COLS_BASIC = 'id, role, full_name, email, status';
+
+async function fetchProfiles(
+  admin: SupabaseClient,
+  mode: { role: 'admin'; status: 'active' } | { ids: string[] },
+): Promise<ProfileRow[]> {
+  if ('ids' in mode && mode.ids.length === 0) return [];
+  const queryWith = (cols: string) => {
+    const base = admin.from('profiles').select(cols);
+    return 'ids' in mode
+      ? base.in('id', mode.ids)
+      : base.eq('role', mode.role).eq('status', mode.status);
+  };
+  let { data, error } = await queryWith(PROFILE_COLS_WITH_SETTINGS);
+  if (error && /settings|column|schema cache/i.test(error.message)) {
+    ({ data, error } = await queryWith(PROFILE_COLS_BASIC));
+  }
+  if (error) {
+    console.error('[notifications] Failed to load profiles:', error.message);
+    return [];
+  }
+  return (data ?? []) as ProfileRow[];
 }
 
 async function resolveUserEmail(admin: SupabaseClient, userId: string, profileEmail?: string): Promise<string> {
   const cleaned = (profileEmail ?? '').trim();
   if (EMAIL_PATTERN.test(cleaned)) return cleaned;
-  const { data } = await admin.auth.admin.getUserById(userId);
+  const { data, error } = await admin.auth.admin.getUserById(userId);
+  if (error) {
+    console.error(`[notifications] Failed to look up auth email for user ${userId}:`, error.message);
+  }
   return (data.user?.email ?? '').trim();
 }
 
@@ -226,7 +290,10 @@ export async function notifyPaidPurchase(admin: SupabaseClient, reference: strin
       .maybeSingle();
 
     if (claimError) {
-      console.error('[notifications] Failed to claim payment notification lock:', claimError.message);
+      const hint = /notified_at|column/i.test(claimError.message)
+        ? ' (Run supabase/migrations/20261128150000_purchase_notifications.sql on your database.)'
+        : '';
+      console.error('[notifications] Failed to claim payment notification lock:', claimError.message + hint);
       return;
     }
     if (!payment) return;
@@ -238,31 +305,27 @@ export async function notifyPaidPurchase(admin: SupabaseClient, reference: strin
 
     if (ordersError || !ordersData?.length) {
       console.error('[notifications] Could not load orders for payment', payment.id, ordersError?.message);
+      await admin.from('payments').update({ notified_at: null }).eq('id', payment.id);
       return;
     }
     const orders = ordersData as unknown as OrderRow[];
 
     const farmIds = [...new Set(orders.map((o) => o.farm_id))];
-    const { data: farmsData } = await admin
+    const { data: farmsData, error: farmsError } = await admin
       .from('farms')
       .select('id, owner_id, name')
       .in('id', farmIds);
+    if (farmsError) {
+      console.error('[notifications] Failed to load farms:', farmsError.message);
+    }
     const farmById = new Map<string, FarmRow>((farmsData ?? []).map((f: FarmRow) => [f.id, f]));
 
-    const { data: adminsData } = await admin
-      .from('profiles')
-      .select('id, role, full_name, email, status, settings')
-      .eq('role', 'admin')
-      .eq('status', 'active');
-    const adminProfiles = (adminsData ?? []) as ProfileRow[];
+    const adminProfiles = await fetchProfiles(admin, { role: 'admin', status: 'active' });
 
     const ownerIds = [...new Set([...farmById.values()].map((f) => f.owner_id).filter(Boolean))] as string[];
     const lookupIds = [...new Set([payment.customer_id, ...ownerIds])];
-    const { data: peopleData } = await admin
-      .from('profiles')
-      .select('id, role, full_name, email, status, settings')
-      .in('id', lookupIds);
-    const profileById = new Map<string, ProfileRow>((peopleData ?? []).map((p: ProfileRow) => [p.id, p]));
+    const peopleData = await fetchProfiles(admin, { ids: lookupIds });
+    const profileById = new Map<string, ProfileRow>(peopleData.map((p) => [p.id, p]));
 
     const buyer = profileById.get(payment.customer_id);
     const buyerName = (buyer?.full_name || orders[0].customer_name || 'Customer').trim();
@@ -281,10 +344,11 @@ export async function notifyPaidPurchase(admin: SupabaseClient, reference: strin
       link: string;
     }> = [];
 
+    const confirmationTitle = `Order confirmed (${orderCodes})`;
     inAppRows.push({
       user_id: payment.customer_id,
       kind: 'order_confirmation',
-      title: `Order confirmed (${orderCodes})`,
+      title: confirmationTitle,
       body: `Payment of ${formatNaira(payment.amount)} received for ${totalItemCount} item(s).`,
       link: '/account?tab=orders',
     });
@@ -315,17 +379,30 @@ export async function notifyPaidPurchase(admin: SupabaseClient, reference: strin
     }
 
     if (inAppRows.length > 0) {
-      const { error: notifError } = await admin.from('notifications').insert(inAppRows);
-      if (notifError) {
-        console.error('[notifications] Failed to save in-app notifications:', notifError.message);
+      const { data: existingNotif } = await admin
+        .from('notifications')
+        .select('id')
+        .eq('user_id', payment.customer_id)
+        .eq('kind', 'order_confirmation')
+        .eq('title', confirmationTitle)
+        .limit(1)
+        .maybeSingle();
+
+      if (!existingNotif) {
+        const { error: notifError } = await admin.from('notifications').insert(inAppRows);
+        if (notifError) {
+          console.error('[notifications] Failed to save in-app notifications:', notifError.message);
+        }
       }
     }
 
     // 2. Dispatch transactional emails in parallel.
-    const emailTasks: Promise<void>[] = [];
+    const emailTasks: Promise<boolean>[] = [];
 
     // 2a. Buyer confirmation receipt email
-    if (buyerEmail) {
+    if (!buyerEmail) {
+      console.warn(`[notifications] Skipping buyer email for ${reference}: no email found for user ${payment.customer_id}.`);
+    } else {
       const buyerDetails = `
         <div style="background:#f8faf6;border:1px solid #e2e8e0;border-radius:8px;padding:14px;margin-bottom:16px;font-size:13px;line-height:1.6;">
           <div><strong>Order(s):</strong> ${escapeHtml(orderCodes)}</div>
@@ -369,13 +446,19 @@ export async function notifyPaidPurchase(admin: SupabaseClient, reference: strin
     // 2b. Farmer new-order email(s)
     for (const order of orders) {
       const farm = farmById.get(order.farm_id);
-      if (!farm?.owner_id) continue;
+      if (!farm?.owner_id) {
+        console.info(`[notifications] Skipping farmer email for ${order.code}: farm ${order.farm_id} has no owner_id (sample farm).`);
+        continue;
+      }
       const owner = profileById.get(farm.owner_id);
       if (owner && owner.status !== 'active') continue;
       if (!wantsNotification(owner, 'newOrders', true)) continue;
 
       const farmerEmail = await resolveUserEmail(admin, farm.owner_id, owner?.email);
-      if (!farmerEmail) continue;
+      if (!farmerEmail) {
+        console.warn(`[notifications] Skipping farmer email for ${order.code}: no email found for owner ${farm.owner_id}.`);
+        continue;
+      }
 
       const orderItems = order.order_items ?? [];
       const farmerDetails = `
@@ -436,7 +519,11 @@ export async function notifyPaidPurchase(admin: SupabaseClient, reference: strin
       ]),
     ];
 
-    if (adminEmails.length > 0) {
+    if (adminEmails.length === 0) {
+      console.warn(
+        `[notifications] Skipping admin email for ${reference}: no active admin profiles (role='admin', status='active') and no ADMIN_NOTIFICATION_EMAILS set.`,
+      );
+    } else {
       const breakdownRows = orders
         .map((o) => {
           const farmName = farmById.get(o.farm_id)?.name ?? 'Farm';
@@ -483,7 +570,13 @@ export async function notifyPaidPurchase(admin: SupabaseClient, reference: strin
       );
     }
 
-    await Promise.allSettled(emailTasks);
+    const results = await Promise.all(emailTasks);
+    if (results.length > 0 && results.every((ok) => !ok)) {
+      console.warn(
+        `[notifications] All ${results.length} email send(s) failed or were skipped for ${reference}; clearing notified_at so a retry can re-attempt.`,
+      );
+      await admin.from('payments').update({ notified_at: null }).eq('id', payment.id);
+    }
   } catch (error) {
     console.error('[notifications] Unexpected error notifying purchase:', error);
   }

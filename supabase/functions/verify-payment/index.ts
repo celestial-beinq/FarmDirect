@@ -33,7 +33,10 @@ serve(async (req) => {
   // Same answer whether it does not exist or belongs to someone else.
   if (!payment || payment.customer_id !== user.id)
     throw new HttpError(404, 'Unknown payment reference.');
-  if (payment.status === 'success') return json(req, 200, { status: 'success' });
+  if (payment.status === 'success') {
+    await notifyPaidPurchase(admin, reference);
+    return json(req, 200, { status: 'success' });
+  }
 
   const response = await fetch(
     `https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`,
@@ -65,7 +68,7 @@ serve(async (req) => {
   if (outcome === 'amount_mismatch') {
     throw new HttpError(409, 'The amount paid does not match this order. Please contact support.');
   }
-  if (outcome === 'confirmed') {
+  if (outcome === 'confirmed' || outcome === 'already_confirmed') {
     await notifyPaidPurchase(admin, reference);
   }
 

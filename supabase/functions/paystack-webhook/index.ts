@@ -63,7 +63,7 @@ Deno.serve(async (req) => {
       });
       // An unknown reference (e.g. a payment made outside this site) is not our problem.
       if (error && !error.message.includes('Unknown payment reference')) throw error;
-      if (outcome === 'confirmed') {
+      if (outcome === 'confirmed' || outcome === 'already_confirmed') {
         await notifyPaidPurchase(admin, event.data.reference);
       }
     }
