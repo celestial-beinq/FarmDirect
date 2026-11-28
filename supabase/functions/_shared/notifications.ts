@@ -1,9 +1,10 @@
 /**
  * Server-only transactional emails & in-app notifications for paid purchases.
  *
- * Uses Resend (https://api.resend.com/emails) with secrets stored ONLY in
- * Supabase Edge Function environment (`RESEND_API_KEY`, `EMAIL_FROM`,
- * `ADMIN_NOTIFICATION_EMAILS`). Never import or expose this in the browser.
+ * Uses Brevo Transactional Email API v3 (https://api.brevo.com/v3/smtp/email)
+ * with secrets stored ONLY in Supabase Edge Function environment
+ * (`BREVO_API_KEY`, `EMAIL_FROM`, `ADMIN_NOTIFICATION_EMAILS`).
+ * Never import or expose these credentials in the browser.
  */
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { SITE_URL } from './server.ts';
@@ -113,42 +114,71 @@ function renderItemsTable(items: OrderItemRow[]): string {
   </table>`;
 }
 
+interface EmailRecipient {
+  email: string;
+  name?: string;
+}
+
+function parseSender(rawFrom: string, fallbackName = 'FarmDirect'): { name: string; email: string } | null {
+  const trimmed = rawFrom.trim();
+  const named = trimmed.match(/^(.+?)\s*<([^<>]+)>$/);
+  if (named) {
+    const email = named[2].trim();
+    const name = named[1].trim().replace(/^["']|["']$/g, '') || fallbackName;
+    return EMAIL_PATTERN.test(email) ? { name, email } : null;
+  }
+  if (EMAIL_PATTERN.test(trimmed)) {
+    const name = (Deno.env.get('EMAIL_FROM_NAME') ?? fallbackName).trim() || fallbackName;
+    return { name, email: trimmed };
+  }
+  return null;
+}
+
 async function sendEmail(payload: {
-  to: string[];
+  to: EmailRecipient[];
   subject: string;
   html: string;
   text: string;
 }): Promise<void> {
-  const apiKey = Deno.env.get('RESEND_API_KEY')?.trim();
-  const from = Deno.env.get('EMAIL_FROM')?.trim();
-  const recipients = [...new Set(payload.to.map((e) => e.trim().toLowerCase()).filter((e) => EMAIL_PATTERN.test(e)))];
+  const apiKey = Deno.env.get('BREVO_API_KEY')?.trim();
+  const sender = parseSender(Deno.env.get('EMAIL_FROM') ?? '');
+
+  const seen = new Set<string>();
+  const recipients: EmailRecipient[] = [];
+  for (const r of payload.to) {
+    const email = r.email.trim().toLowerCase();
+    if (!EMAIL_PATTERN.test(email) || seen.has(email)) continue;
+    seen.add(email);
+    recipients.push(r.name?.trim() ? { email, name: r.name.trim().slice(0, 120) } : { email });
+  }
 
   if (recipients.length === 0) return;
-  if (!apiKey || !from) {
+  if (!apiKey || !sender) {
     console.warn(
-      `[notifications] Email skipped for "${payload.subject}" (set RESEND_API_KEY and EMAIL_FROM via \`supabase secrets set\`).`,
+      `[notifications] Brevo email skipped for "${payload.subject}" (set BREVO_API_KEY and EMAIL_FROM via \`supabase secrets set\`).`,
     );
     return;
   }
 
-  const response = await fetch('https://api.resend.com/emails', {
+  const response = await fetch('https://api.brevo.com/v3/smtp/email', {
     method: 'POST',
     headers: {
-      Authorization: `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
+      accept: 'application/json',
+      'api-key': apiKey,
+      'content-type': 'application/json',
     },
     body: JSON.stringify({
-      from,
+      sender,
       to: recipients,
       subject: payload.subject,
-      html: payload.html,
-      text: payload.text,
+      htmlContent: payload.html,
+      textContent: payload.text,
     }),
   });
 
   if (!response.ok) {
     const errText = await response.text().catch(() => '');
-    console.error(`[notifications] Resend API failed (${response.status}):`, errText.slice(0, 400));
+    console.error(`[notifications] Brevo API failed (${response.status}):`, errText.slice(0, 400));
   }
 }
 
@@ -313,7 +343,7 @@ export async function notifyPaidPurchase(admin: SupabaseClient, reference: strin
 
       emailTasks.push(
         sendEmail({
-          to: [buyerEmail],
+          to: [{ email: buyerEmail, name: buyerName }],
           subject: `Order confirmed — ${orderCodes} · FarmDirect`,
           html: renderEmailShell(
             `Thank you, ${buyerName}! Your order is confirmed`,
@@ -366,7 +396,7 @@ export async function notifyPaidPurchase(admin: SupabaseClient, reference: strin
 
       emailTasks.push(
         sendEmail({
-          to: [farmerEmail],
+          to: [{ email: farmerEmail, name: owner?.full_name || farm.name }],
           subject: `New paid order ${order.code} (${formatNaira(order.total)}) · FarmDirect`,
           html: renderEmailShell(
             `New paid order for ${farm.name}`,
@@ -430,7 +460,7 @@ export async function notifyPaidPurchase(admin: SupabaseClient, reference: strin
 
       emailTasks.push(
         sendEmail({
-          to: adminEmails,
+          to: adminEmails.map((email) => ({ email })),
           subject: `New sale: ${formatNaira(payment.amount)} (${orderCodes}) · FarmDirect`,
           html: renderEmailShell(
             `New marketplace sale: ${formatNaira(payment.amount)}`,
