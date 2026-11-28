@@ -815,11 +815,48 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  white-space: nowrap;
 }
 
 .trust__inner a {
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+@media (max-width: 760px) {
+  .trust__inner {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: 8px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity;
+    font-size: 0.8rem;
+  }
+
+  .trust__inner::-webkit-scrollbar {
+    display: none;
+  }
+
+  .trust__inner span,
+  .trust__inner a {
+    flex-shrink: 0;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.55);
+    border: 1px solid rgba(27, 58, 38, 0.12);
+    scroll-snap-align: start;
+  }
+
+  .trust__inner a {
+    background: var(--green-900);
+    border-color: var(--green-900);
+    color: var(--white);
+    text-decoration: none;
+  }
 }
 
 /* ---------- Know the real thing ---------- */
@@ -880,10 +917,5 @@
 @media (max-width: 560px) {
   .tips {
     grid-template-columns: 1fr;
-  }
-
-  .trust__inner {
-    justify-content: flex-start;
-    font-size: 0.82rem;
   }
 }
