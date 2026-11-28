@@ -134,14 +134,24 @@ function parseSender(rawFrom: string, fallbackName = 'FarmDirect'): { name: stri
   return null;
 }
 
+function firstEnv(...names: string[]): string {
+  for (const name of names) {
+    const val = Deno.env.get(name)?.trim();
+    if (val) return val;
+  }
+  return '';
+}
+
 async function sendEmail(payload: {
   to: EmailRecipient[];
   subject: string;
   html: string;
   text: string;
 }): Promise<void> {
-  const apiKey = Deno.env.get('BREVO_API_KEY')?.trim();
-  const sender = parseSender(Deno.env.get('EMAIL_FROM') ?? '');
+  const apiKey = firstEnv('BREVO_API_KEY', 'BREVO_KEY', 'SENDINBLUE_API_KEY');
+  const sender = parseSender(
+    firstEnv('EMAIL_FROM', 'BREVO_SENDER_EMAIL', 'SENDER_EMAIL', 'MAIL_FROM', 'FROM_EMAIL'),
+  );
 
   const seen = new Set<string>();
   const recipients: EmailRecipient[] = [];
@@ -410,7 +420,7 @@ export async function notifyPaidPurchase(admin: SupabaseClient, reference: strin
     }
 
     // 2c. Admin new-sale email(s)
-    const extraAdminEmails = (Deno.env.get('ADMIN_NOTIFICATION_EMAILS') ?? '')
+    const extraAdminEmails = firstEnv('ADMIN_NOTIFICATION_EMAILS', 'ADMIN_EMAILS', 'ADMIN_EMAIL')
       .split(',')
       .map((e) => e.trim())
       .filter((e) => EMAIL_PATTERN.test(e));
