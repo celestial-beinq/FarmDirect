@@ -4,7 +4,7 @@ import { buyOptions as serverOptions } from '../../supabase/functions/_shared/pr
 import { App } from './app';
 import { tone } from './core/accounts';
 import { CartItem, CartService } from './core/cart.service';
-import { buyOptions, photo } from './core/data';
+import { buyOptions, formatUnit, photo } from './core/data';
 
 describe('App', () => {
   beforeEach(async () => {
@@ -60,9 +60,13 @@ describe('App', () => {
     ]);
   });
 
-  it('should build photo URLs and status colours', () => {
+  it('should build photo URLs, unit labels, and status colours', () => {
     expect(photo('https://example.com/a.jpg')).toBe('https://example.com/a.jpg');
     expect(photo('123-abc', 400)).toContain('photo-123-abc?w=400');
+    expect(formatUnit('bunch', 1)).toBe('bunch');
+    expect(formatUnit('bunch', 5)).toBe('bunches');
+    expect(formatUnit('kg', 10)).toBe('kg');
+    expect(formatUnit('box', 3)).toBe('boxes');
     expect(tone('Delivered')).toBe('good');
     expect(tone('Awaiting payment')).toBe('warn');
     expect(tone('Cancelled')).toBe('bad');

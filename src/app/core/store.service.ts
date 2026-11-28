@@ -804,7 +804,7 @@ export class StoreService {
 
       const orderId = `ord-${Math.floor(1000 + Math.random() * 9000)}`;
       const orderCode = `FD-${Math.floor(1000 + Math.random() * 9000)}`;
-      const user = this.auth.profile() ?? this.profiles()[3];
+      const user = this.auth.profile() ?? this.profiles()[3] ?? MOCK_PROFILES[3];
       const newOrder: Order = {
         id: orderId,
         code: orderCode,

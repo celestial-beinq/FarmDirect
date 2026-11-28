@@ -136,4 +136,101 @@ describe('Security hardening invariants', () => {
     expect(NOTIFY_TOPICS.admin.some((t) => t.id === 'newSales' && t.on)).toBe(true);
     expect(NOTIFY_TOPICS.farmer.some((t) => t.id === 'newOrders' && t.on)).toBe(true);
   });
+
+  it('deducts base pack units (not pack count) on checkout in demo mode', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        {
+          provide: Supabase,
+          useValue: { configured: false, client: null },
+        },
+      ],
+    });
+
+    const store = TestBed.inject(StoreService);
+    store.crops.set([
+      {
+        id: 'crop-ugu',
+        name: 'Fresh Ugu Leaves',
+        category: 'Vegetables',
+        price: 600,
+        unit: 'bunch',
+        tags: [],
+        image: '/images/ugu.jpg',
+        gallery: ['/images/ugu.jpg'],
+        origin: 'Benin City, Edo State',
+        description: 'Fresh cut.',
+        highlights: [],
+        farmerId: 'f-edo',
+        quantity: 20,
+        status: 'live',
+      },
+    ]);
+
+    await store.checkout([
+      {
+        key: 'crop:crop-ugu:5 bunches',
+        productId: 'crop-ugu',
+        kind: 'crop',
+        option: '5 bunches',
+        title: 'Fresh Ugu Leaves',
+        detail: '5 bunches',
+        image: '/images/ugu.jpg',
+        unitPrice: 2850,
+        qty: 1,
+        link: '/crops/crop-ugu',
+      },
+    ]);
+
+    expect(store.crops()[0].quantity).toBe(15);
+  });
+
+  it('ref-counts StoreService.watch() across multiple storefront views', () => {
+    let removeCalls = 0;
+    const channelObj = {
+      on: () => channelObj,
+      subscribe: (cb: (status: string) => void) => {
+        cb('SUBSCRIBED');
+        return channelObj;
+      },
+    };
+    const fakeClient = {
+      channel: () => channelObj,
+      removeChannel: () => {
+        removeCalls += 1;
+        return Promise.resolve('ok');
+      },
+      rpc: () => Promise.resolve({ data: [], error: null }),
+      from: () => ({
+        select: () => ({
+          order: () => Promise.resolve({ data: [], error: null }),
+        }),
+      }),
+    };
+
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        {
+          provide: Supabase,
+          useValue: { configured: true, client: fakeClient },
+        },
+      ],
+    });
+
+    const store = TestBed.inject(StoreService);
+    const stopA = store.watch();
+    const stopB = store.watch();
+    expect(store.live()).toBe(true);
+
+    stopA();
+    stopA(); // idempotent repeat cleanup
+    expect(store.live()).toBe(true);
+    expect(removeCalls).toBe(0);
+
+    stopB();
+    expect(store.live()).toBe(false);
+    expect(removeCalls).toBe(1);
+  });
 });
