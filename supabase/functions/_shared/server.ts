@@ -71,10 +71,20 @@ export function adminClient(): SupabaseClient {
   });
 }
 
+/** The signed-in user if a valid user JWT was sent, otherwise null. */
+export async function optionalUser(req: Request, admin = adminClient()): Promise<User | null> {
+  const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '').trim();
+  if (!token || token.startsWith('sb_publishable_')) return null;
+  const { data, error } = await admin.auth.getUser(token);
+  return !error && data.user ? data.user : null;
+}
+
 /** The signed-in user making this request, checked with Supabase Auth. */
 export async function requireUser(req: Request): Promise<User> {
-  const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
-  if (!token) throw new HttpError(401, 'Please sign in first.');
+  const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '').trim();
+  if (!token || token.startsWith('sb_publishable_')) {
+    throw new HttpError(401, 'Please sign in first.');
+  }
   const { data, error } = await adminClient().auth.getUser(token);
   if (error || !data.user)
     throw new HttpError(401, 'Your session has expired. Please sign in again.');

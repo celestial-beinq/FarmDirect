@@ -6,6 +6,12 @@ project_id = "farmdirect"
 [functions.paystack-webhook]
 verify_jwt = false
 
+# Customers returning from Paystack/bank redirects may arrive with an expired
+# or missing session; verify-payment checks Paystack with the secret key and
+# enforces ownership whenever a user session is present.
+[functions.verify-payment]
+verify_jwt = false
+
 # Sign-in attempts are rate-limited by Supabase Auth itself. These values
 # apply to local development; for the hosted project set them in the
 # dashboard under Authentication → Rate Limits.

@@ -9,17 +9,18 @@ import { notifyPaidPurchase } from '../_shared/notifications.ts';
 import {
   HttpError,
   adminClient,
+  clientIp,
   json,
+  optionalUser,
   paystackSecret,
   rateLimit,
-  requireUser,
   serve,
 } from '../_shared/server.ts';
 
 serve(async (req) => {
-  const user = await requireUser(req);
   const admin = adminClient();
-  await rateLimit(admin, `verify:${user.id}`, 20, 60);
+  const user = await optionalUser(req, admin);
+  await rateLimit(admin, user ? `verify:${user.id}` : `verify:ip:${clientIp(req)}`, 20, 60);
 
   const body = await req.json().catch(() => null);
   const reference = typeof body?.reference === 'string' ? body.reference : '';
@@ -31,7 +32,7 @@ serve(async (req) => {
     .eq('reference', reference)
     .maybeSingle();
   // Same answer whether it does not exist or belongs to someone else.
-  if (!payment || payment.customer_id !== user.id)
+  if (!payment || (user && payment.customer_id !== user.id))
     throw new HttpError(404, 'Unknown payment reference.');
   if (payment.status === 'success') {
     await notifyPaidPurchase(admin, reference);

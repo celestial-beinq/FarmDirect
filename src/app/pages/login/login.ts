@@ -2034,9 +2034,27 @@ export class Login implements OnInit, OnDestroy {
   constructor() {
     void this.auth.ready.then(() => {
       if (this.auth.profile()) {
-        void this.router.navigateByUrl(this.auth.homePath());
+        void this.router.navigateByUrl(this.postLoginDestination());
       }
     });
+  }
+
+  /** Returns a safe in-app destination when "?next=..." is set. */
+  private safeNextUrl(): string | null {
+    const raw = (this.next() ?? '').trim();
+    if (!raw) return null;
+    if (raw === 'basket') return '/basket';
+    if (raw.startsWith('/') && !raw.startsWith('//')) return raw;
+    return null;
+  }
+
+  private postLoginDestination(): string {
+    const nextUrl = this.safeNextUrl();
+    const role = this.auth.profile()?.role;
+    if (nextUrl && (role === 'customer' || nextUrl.startsWith('/payment/'))) {
+      return nextUrl;
+    }
+    return this.auth.homePath();
   }
 
   ngOnInit(): void {
@@ -2265,12 +2283,7 @@ export class Login implements OnInit, OnDestroy {
         }
       }
 
-      const profile = this.auth.profile();
-      if (profile?.role === 'customer' && this.next() === 'basket') {
-        await this.router.navigate(['/basket']);
-      } else {
-        await this.router.navigateByUrl(this.auth.homePath());
-      }
+      await this.router.navigateByUrl(this.postLoginDestination());
     } finally {
       this.busy.set(false);
     }
@@ -2320,21 +2333,20 @@ export class Login implements OnInit, OnDestroy {
 
       // Show the "You're all set" screen for a moment, then go on.
       const profile = this.auth.profile();
-      const toBasket = profile?.role === 'customer' && this.next() === 'basket';
+      const destinationUrl = this.postLoginDestination();
+      const toBasket = destinationUrl === '/basket';
       this.verified.set({
         name: (profile?.name ?? '').split(/s+/)[0],
         destination: toBasket
           ? 'your basket'
-          : profile?.role === 'farmer'
-            ? 'your farm dashboard'
-            : 'your account',
+          : destinationUrl.startsWith('/payment/')
+            ? 'confirm your payment'
+            : profile?.role === 'farmer'
+              ? 'your farm dashboard'
+              : 'your account',
       });
       await new Promise((resolve) => setTimeout(resolve, 2600));
-      if (toBasket) {
-        await this.router.navigate(['/basket']);
-      } else {
-        await this.router.navigateByUrl(this.auth.homePath());
-      }
+      await this.router.navigateByUrl(destinationUrl);
     } finally {
       this.busy.set(false);
     }
