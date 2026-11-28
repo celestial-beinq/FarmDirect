@@ -1,7 +1,7 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CartService } from '../../core/cart.service';
-import { CROP_CATEGORIES, Crop, CropCategory, buyOptions } from '../../core/data';
+import { CROP_CATEGORIES, Crop, CropCategory, buyOptions, formatUnit } from '../../core/data';
 import { StoreService } from '../../core/store.service';
 import { SPOT_TIPS } from '../../core/content';
 import { Icon, IconName } from '../../shared/icon';
@@ -20,6 +20,11 @@ const PAGE_SIZE = 12;
 export class Crops {
   protected readonly categories = CROP_CATEGORIES;
   protected readonly store = inject(StoreService);
+  protected readonly unitLabel = formatUnit;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(this.store.watch());
+  }
 
   /** Short promises shown above the list. */
   protected readonly trust: { icon: IconName; text: string }[] = [

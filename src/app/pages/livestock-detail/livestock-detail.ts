@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CartService } from '../../core/cart.service';
 import { Pool } from '../../core/data';
@@ -19,6 +19,10 @@ export class LivestockDetail {
   private readonly cart = inject(CartService);
   protected readonly store = inject(StoreService);
   private readonly document = inject(DOCUMENT);
+
+  constructor() {
+    inject(DestroyRef).onDestroy(this.store.watch());
+  }
 
   /** Filled in from the ":id" part of the URL. */
   readonly id = input.required<string>();

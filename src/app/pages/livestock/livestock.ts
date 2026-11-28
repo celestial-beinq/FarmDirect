@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ANIMAL_TYPES, AnimalType } from '../../core/data';
 import { StoreService } from '../../core/store.service';
@@ -14,6 +14,10 @@ import { NairaPipe, PhotoPipe } from '../../shared/pipes';
 })
 export class Livestock {
   protected readonly store = inject(StoreService);
+
+  constructor() {
+    inject(DestroyRef).onDestroy(this.store.watch());
+  }
 
   protected readonly breeds = BREEDS;
   protected readonly standards: { icon: IconName; title: string; text: string }[] = [

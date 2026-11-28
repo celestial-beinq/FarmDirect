@@ -114,6 +114,10 @@ export class StoreService {
   /** True while the realtime connection opened by `watch()` is up. */
   readonly live = signal(false);
 
+  private watchCount = 0;
+  private stopSharedWatch: (() => void) | null = null;
+  private lastRefreshAt = 0;
+
   /** What shoppers can buy: approved listings from verified farms. */
   readonly liveCrops = computed(() => {
     const verified = new Set(
@@ -341,41 +345,72 @@ export class StoreService {
     );
 
     this.updatedAt.set(new Date());
+    this.lastRefreshAt = Date.now();
     this.loaded.set(true);
   }
 
   /**
-   * Keeps the data fresh while a dashboard is open, so its charts update
-   * on their own. Supabase Realtime tells us the moment a row changes; a
-   * slow timer covers the case where Realtime is not switched on for the
-   * tables (see supabase/migrations/20261115000100_realtime.sql).
+   * Keeps catalogue stock, pools and dashboards fresh while a page is open.
+   * Reference-counted so multiple views share one Supabase Realtime channel,
+   * a tab-visibility refresh, and a 30s fallback poll.
    * Returns a function that stops watching.
    */
   watch(): () => void {
     const client = this.supabase.client;
     if (!client) return () => {};
 
-    // Several rows often change together (an order and its items), so wait
-    // a moment and reload once.
-    let pending: ReturnType<typeof setTimeout> | undefined;
-    const reloadSoon = () => {
-      clearTimeout(pending);
-      pending = setTimeout(() => void this.refresh(), 400);
-    };
+    this.watchCount += 1;
+    if (this.watchCount === 1) {
+      let pending: ReturnType<typeof setTimeout> | undefined;
+      const reloadSoon = () => {
+        clearTimeout(pending);
+        pending = setTimeout(() => void this.refresh(), 300);
+      };
+      const refreshIfStale = () => {
+        if (typeof document !== 'undefined' && document.hidden) return;
+        if (Date.now() - this.lastRefreshAt >= 2000) {
+          void this.refresh();
+        }
+      };
 
-    const channel = client
-      .channel('dashboard')
-      .on('postgres_changes', { event: '*', schema: 'public' }, reloadSoon)
-      .subscribe((status) => this.live.set(status === 'SUBSCRIBED'));
-    const timer = setInterval(() => {
-      if (!document.hidden) void this.refresh();
-    }, 30_000);
+      const channel = client
+        .channel('store-live')
+        .on('postgres_changes', { event: '*', schema: 'public' }, reloadSoon)
+        .subscribe((status) => this.live.set(status === 'SUBSCRIBED'));
+      const timer = setInterval(() => {
+        if (typeof document === 'undefined' || !document.hidden) void this.refresh();
+      }, 30_000);
 
+      if (typeof document !== 'undefined') {
+        document.addEventListener('visibilitychange', refreshIfStale);
+      }
+      if (typeof window !== 'undefined') {
+        window.addEventListener('focus', refreshIfStale);
+      }
+
+      this.stopSharedWatch = () => {
+        clearTimeout(pending);
+        clearInterval(timer);
+        if (typeof document !== 'undefined') {
+          document.removeEventListener('visibilitychange', refreshIfStale);
+        }
+        if (typeof window !== 'undefined') {
+          window.removeEventListener('focus', refreshIfStale);
+        }
+        this.live.set(false);
+        void client.removeChannel(channel);
+      };
+    }
+
+    let stopped = false;
     return () => {
-      clearTimeout(pending);
-      clearInterval(timer);
-      this.live.set(false);
-      void client.removeChannel(channel);
+      if (stopped) return;
+      stopped = true;
+      this.watchCount = Math.max(0, this.watchCount - 1);
+      if (this.watchCount === 0) {
+        this.stopSharedWatch?.();
+        this.stopSharedWatch = null;
+      }
     };
   }
 
@@ -750,23 +785,23 @@ export class StoreService {
   checkout(
     items: CartItem[],
   ): Promise<{ data?: { authorizationUrl: string; reference: string }; error?: string }> {
-    // Decrement stock optimistically so the remaining counter updates immediately
-    for (const item of items) {
-      if (item.kind === 'crop') {
-        const crop = this.crops().find((c) => c.id === item.productId);
-        const unit = crop?.unit ?? 'kg';
-        const needed = unitsFromOption(item.option, item.qty, unit);
-        this.crops.update((crops) =>
-          crops.map((c) =>
-            c.id === item.productId
-              ? { ...c, quantity: Math.max(0, c.quantity - needed) }
-              : c,
-          ),
-        );
-      }
-    }
-
     if (!this.supabase.client) {
+      // Demo mode has no backend: decrement in-memory stock so the remaining counter updates immediately.
+      for (const item of items) {
+        if (item.kind === 'crop') {
+          const crop = this.crops().find((c) => c.id === item.productId);
+          const unit = crop?.unit ?? 'kg';
+          const needed = unitsFromOption(item.option, item.qty, unit);
+          this.crops.update((crops) =>
+            crops.map((c) =>
+              c.id === item.productId
+                ? { ...c, quantity: Math.max(0, c.quantity - needed) }
+                : c,
+            ),
+          );
+        }
+      }
+
       const orderId = `ord-${Math.floor(1000 + Math.random() * 9000)}`;
       const orderCode = `FD-${Math.floor(1000 + Math.random() * 9000)}`;
       const user = this.auth.profile() ?? this.profiles()[3];

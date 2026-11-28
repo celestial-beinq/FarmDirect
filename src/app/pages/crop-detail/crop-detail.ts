@@ -1,7 +1,7 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CartService } from '../../core/cart.service';
-import { BuyOption, STORAGE_TIPS, buyOptions, unitsFromOption } from '../../core/data';
+import { BuyOption, STORAGE_TIPS, buyOptions, formatUnit, unitsFromOption } from '../../core/data';
 import { GROWN_WITHOUT } from '../../core/content';
 import { StoreService } from '../../core/store.service';
 import { Icon } from '../../shared/icon';
@@ -19,6 +19,17 @@ type Tab = 'Details' | 'Grown Without' | 'Storage Tips' | 'Delivery Info';
 export class CropDetail {
   private readonly cart = inject(CartService);
   protected readonly store = inject(StoreService);
+  protected readonly unitLabel = formatUnit;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(this.store.watch());
+    effect(() => {
+      const max = this.maxUnits();
+      if (max > 0 && this.units() > max) {
+        this.units.set(max);
+      }
+    });
+  }
 
   /** Filled in from the ":id" part of the URL. */
   readonly id = input.required<string>();
@@ -81,6 +92,8 @@ export class CropDetail {
     const crop = this.crop();
     const option = this.chosen();
     if (!crop || !option || this.isOutOfStock()) return;
+    const qty = Math.min(this.maxUnits(), Math.max(1, this.units()));
+    if (qty <= 0) return;
     this.cart.add({
       key: `crop:${crop.id}:${option.label}`,
       productId: crop.id,
@@ -90,7 +103,7 @@ export class CropDetail {
       detail: option.label,
       image: crop.image,
       unitPrice: option.price,
-      qty: this.units(),
+      qty,
       link: `/crops/${crop.id}`,
     });
     this.units.set(1);

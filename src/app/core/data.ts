@@ -3,10 +3,16 @@
  * of the site itself (stock photos, blog teasers, storage tips).
  * Products, farms, pools and orders live in Supabase — see store.service.ts.
  */
-import { buyOptions as priceOptions, unitsFromOption } from '../../../supabase/functions/_shared/pricing';
+import { UNIT_PLURALS, buyOptions as priceOptions, unitsFromOption } from '../../../supabase/functions/_shared/pricing';
 
 export { UNIT_PLURALS, unitsFromOption } from '../../../supabase/functions/_shared/pricing';
 export type { BuyOption } from '../../../supabase/functions/_shared/pricing';
+
+/** Formats a crop unit with singular/plural agreement (e.g. 1 bunch, 5 bunches, 10 kg). */
+export function formatUnit(unit: string, count: number): string {
+  if (count === 1) return unit;
+  return UNIT_PLURALS[unit] ?? `${unit}s`;
+}
 
 /**
  * Builds an image URL. Accepts a full URL, a site path such as

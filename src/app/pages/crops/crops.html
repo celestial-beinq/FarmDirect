@@ -127,9 +127,9 @@
                   @if (crop.quantity <= 0) {
                     <span class="stock-tag stock-tag--out">Out of Stock</span>
                   } @else if (crop.quantity < 5) {
-                    <span class="stock-tag stock-tag--low">Only {{ crop.quantity }} {{ crop.unit }} left</span>
+                    <span class="stock-tag stock-tag--low">Only {{ crop.quantity }} {{ unitLabel(crop.unit, crop.quantity) }} left</span>
                   } @else {
-                    <span class="stock-tag stock-tag--in">{{ crop.quantity }} {{ crop.unit === 'bunch' ? 'bunches' : crop.unit + 's' }} left</span>
+                    <span class="stock-tag stock-tag--in">{{ crop.quantity }} {{ unitLabel(crop.unit, crop.quantity) }} left</span>
                   }
                 </div>
 

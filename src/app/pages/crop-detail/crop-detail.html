@@ -47,12 +47,12 @@
           } @else if (isLowStock()) {
             <div class="stock-notice stock-notice--low" role="status">
               <span class="badge-stock badge-stock--low">Low stock</span>
-              <span>Only <strong>{{ remainingQuantity() }} {{ crop.unit }}s</strong> left from this harvest.</span>
+              <span>Only <strong>{{ remainingQuantity() }} {{ unitLabel(crop.unit, remainingQuantity()) }}</strong> left from this harvest.</span>
             </div>
           } @else {
             <div class="stock-notice stock-notice--in" role="status">
               <span class="badge-stock badge-stock--in">In stock</span>
-              <span><strong>{{ remainingQuantity() }} {{ crop.unit }}s</strong> available from this harvest</span>
+              <span><strong>{{ remainingQuantity() }} {{ unitLabel(crop.unit, remainingQuantity()) }}</strong> available from this harvest</span>
             </div>
           }
         </div>
