@@ -196,6 +196,10 @@ describe('Security hardening invariants', () => {
       },
     };
     const fakeClient = {
+      auth: {
+        getSession: () => Promise.resolve({ data: { session: null } }),
+        onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
+      },
       channel: () => channelObj,
       removeChannel: () => {
         removeCalls += 1;
