@@ -1,0 +1,448 @@
+/**
+ * Server-only transactional emails & in-app notifications for paid purchases.
+ *
+ * Uses Resend (https://api.resend.com/emails) with secrets stored ONLY in
+ * Supabase Edge Function environment (`RESEND_API_KEY`, `EMAIL_FROM`,
+ * `ADMIN_NOTIFICATION_EMAILS`). Never import or expose this in the browser.
+ */
+import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
+import { SITE_URL } from './server.ts';
+
+interface OrderItemRow {
+  title: string;
+  detail: string;
+  unit_price: number;
+  qty: number;
+}
+
+interface OrderRow {
+  id: string;
+  code: string;
+  customer_id: string;
+  customer_name: string;
+  farm_id: string;
+  total: number;
+  address: string;
+  created_at: string;
+  order_items: OrderItemRow[];
+}
+
+interface ProfileRow {
+  id: string;
+  role: string;
+  full_name: string;
+  email: string;
+  status: string;
+  settings: { notify?: Record<string, boolean> } | null;
+}
+
+interface FarmRow {
+  id: string;
+  owner_id: string | null;
+  name: string;
+}
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function escapeHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatNaira(amount: number): string {
+  return `₦${Math.round(amount).toLocaleString('en-NG')}`;
+}
+
+function appUrl(path: string): string {
+  if (!SITE_URL) return '';
+  return `${SITE_URL}${path.startsWith('/') ? path : `/${path}`}`;
+}
+
+function renderEmailShell(heading: string, intro: string, bodyHtml: string, cta?: { label: string; url: string }): string {
+  const ctaBlock = cta?.url
+    ? `<p style="margin:24px 0 0;"><a href="${escapeHtml(cta.url)}" style="display:inline-block;background:#193821;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:8px;">${escapeHtml(cta.label)}</a></p>`
+    : '';
+  return `<!doctype html>
+<html>
+<body style="margin:0;padding:24px;background:#f7f8f4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#111a14;">
+  <div style="max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e2e8e0;border-radius:12px;overflow:hidden;">
+    <div style="background:#193821;color:#ffffff;padding:18px 24px;">
+      <strong style="font-size:18px;letter-spacing:-0.01em;">FarmDirect</strong>
+    </div>
+    <div style="padding:24px;">
+      <h1 style="margin:0 0 8px;font-size:20px;color:#111a14;">${escapeHtml(heading)}</h1>
+      <p style="margin:0 0 18px;font-size:14px;line-height:1.55;color:#475569;">${escapeHtml(intro)}</p>
+      ${bodyHtml}
+      ${ctaBlock}
+    </div>
+    <div style="padding:14px 24px;background:#f8faf6;border-top:1px solid #e2e8e0;font-size:12px;color:#64748b;">
+      FarmDirect · Fresh food straight from verified Nigerian farms.
+    </div>
+  </div>
+</body>
+</html>`;
+}
+
+function renderItemsTable(items: OrderItemRow[]): string {
+  const rows = items
+    .map(
+      (item) => `<tr>
+        <td style="padding:8px 0;border-bottom:1px solid #eef2ec;font-size:14px;">
+          <strong>${escapeHtml(item.title)}</strong>
+          ${item.detail ? `<br><span style="color:#64748b;font-size:12px;">${escapeHtml(item.detail)}</span>` : ''}
+        </td>
+        <td style="padding:8px 12px;border-bottom:1px solid #eef2ec;font-size:14px;text-align:center;color:#475569;">×${item.qty}</td>
+        <td style="padding:8px 0;border-bottom:1px solid #eef2ec;font-size:14px;text-align:right;font-weight:600;">${escapeHtml(formatNaira(item.unit_price * item.qty))}</td>
+      </tr>`,
+    )
+    .join('');
+
+  return `<table style="width:100%;border-collapse:collapse;margin:12px 0;">
+    <thead>
+      <tr>
+        <th style="text-align:left;font-size:12px;text-transform:uppercase;color:#64748b;padding-bottom:6px;border-bottom:1px solid #e2e8e0;">Item</th>
+        <th style="text-align:center;font-size:12px;text-transform:uppercase;color:#64748b;padding-bottom:6px;border-bottom:1px solid #e2e8e0;">Qty</th>
+        <th style="text-align:right;font-size:12px;text-transform:uppercase;color:#64748b;padding-bottom:6px;border-bottom:1px solid #e2e8e0;">Amount</th>
+      </tr>
+    </thead>
+    <tbody>${rows}</tbody>
+  </table>`;
+}
+
+async function sendEmail(payload: {
+  to: string[];
+  subject: string;
+  html: string;
+  text: string;
+}): Promise<void> {
+  const apiKey = Deno.env.get('RESEND_API_KEY')?.trim();
+  const from = Deno.env.get('EMAIL_FROM')?.trim();
+  const recipients = [...new Set(payload.to.map((e) => e.trim().toLowerCase()).filter((e) => EMAIL_PATTERN.test(e)))];
+
+  if (recipients.length === 0) return;
+  if (!apiKey || !from) {
+    console.warn(
+      `[notifications] Email skipped for "${payload.subject}" (set RESEND_API_KEY and EMAIL_FROM via \`supabase secrets set\`).`,
+    );
+    return;
+  }
+
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      from,
+      to: recipients,
+      subject: payload.subject,
+      html: payload.html,
+      text: payload.text,
+    }),
+  });
+
+  if (!response.ok) {
+    const errText = await response.text().catch(() => '');
+    console.error(`[notifications] Resend API failed (${response.status}):`, errText.slice(0, 400));
+  }
+}
+
+async function resolveUserEmail(admin: SupabaseClient, userId: string, profileEmail?: string): Promise<string> {
+  const cleaned = (profileEmail ?? '').trim();
+  if (EMAIL_PATTERN.test(cleaned)) return cleaned;
+  const { data } = await admin.auth.admin.getUserById(userId);
+  return (data.user?.email ?? '').trim();
+}
+
+function wantsNotification(profile: ProfileRow | undefined, topic: string, defaultOn = true): boolean {
+  const value = profile?.settings?.notify?.[topic];
+  return typeof value === 'boolean' ? value : defaultOn;
+}
+
+/**
+ * Sends purchase confirmation email to the buyer, new-order alert emails to
+ * each affected farmer, new-sale alert emails to active admins, and writes
+ * in-app notification records.
+ *
+ * Uses `payments.notified_at IS NULL` as an atomic idempotency claim so a
+ * payment confirmed by both `verify-payment` and `paystack-webhook` only ever
+ * triggers one set of notifications.
+ */
+export async function notifyPaidPurchase(admin: SupabaseClient, reference: string): Promise<void> {
+  try {
+    // Atomic claim: only the first caller to flip notified_at from NULL proceeds.
+    const { data: payment, error: claimError } = await admin
+      .from('payments')
+      .update({ notified_at: new Date().toISOString() })
+      .eq('reference', reference)
+      .eq('status', 'success')
+      .is('notified_at', null)
+      .select('id, customer_id, reference, amount, paid_at')
+      .maybeSingle();
+
+    if (claimError) {
+      console.error('[notifications] Failed to claim payment notification lock:', claimError.message);
+      return;
+    }
+    if (!payment) return;
+
+    const { data: ordersData, error: ordersError } = await admin
+      .from('orders')
+      .select('id, code, customer_id, customer_name, farm_id, total, address, created_at, order_items(title, detail, unit_price, qty)')
+      .eq('payment_id', payment.id);
+
+    if (ordersError || !ordersData?.length) {
+      console.error('[notifications] Could not load orders for payment', payment.id, ordersError?.message);
+      return;
+    }
+    const orders = ordersData as unknown as OrderRow[];
+
+    const farmIds = [...new Set(orders.map((o) => o.farm_id))];
+    const { data: farmsData } = await admin
+      .from('farms')
+      .select('id, owner_id, name')
+      .in('id', farmIds);
+    const farmById = new Map<string, FarmRow>((farmsData ?? []).map((f: FarmRow) => [f.id, f]));
+
+    const { data: adminsData } = await admin
+      .from('profiles')
+      .select('id, role, full_name, email, status, settings')
+      .eq('role', 'admin')
+      .eq('status', 'active');
+    const adminProfiles = (adminsData ?? []) as ProfileRow[];
+
+    const ownerIds = [...new Set([...farmById.values()].map((f) => f.owner_id).filter(Boolean))] as string[];
+    const lookupIds = [...new Set([payment.customer_id, ...ownerIds])];
+    const { data: peopleData } = await admin
+      .from('profiles')
+      .select('id, role, full_name, email, status, settings')
+      .in('id', lookupIds);
+    const profileById = new Map<string, ProfileRow>((peopleData ?? []).map((p: ProfileRow) => [p.id, p]));
+
+    const buyer = profileById.get(payment.customer_id);
+    const buyerName = (buyer?.full_name || orders[0].customer_name || 'Customer').trim();
+    const buyerEmail = await resolveUserEmail(admin, payment.customer_id, buyer?.email);
+    const orderCodes = orders.map((o) => o.code).join(', ');
+    const allItems = orders.flatMap((o) => o.order_items ?? []);
+    const totalItemCount = allItems.reduce((sum, i) => sum + i.qty, 0);
+    const deliveryAddress = orders[0].address || 'Not provided';
+
+    // 1. Store in-app notifications for buyer, farmers, and active admins.
+    const inAppRows: Array<{
+      user_id: string;
+      kind: 'order_confirmation' | 'new_order' | 'new_sale';
+      title: string;
+      body: string;
+      link: string;
+    }> = [];
+
+    inAppRows.push({
+      user_id: payment.customer_id,
+      kind: 'order_confirmation',
+      title: `Order confirmed (${orderCodes})`,
+      body: `Payment of ${formatNaira(payment.amount)} received for ${totalItemCount} item(s).`,
+      link: '/account?tab=orders',
+    });
+
+    for (const order of orders) {
+      const farm = farmById.get(order.farm_id);
+      if (farm?.owner_id) {
+        const summary = (order.order_items ?? []).map((i) => `${i.title} ×${i.qty}`).join(', ');
+        inAppRows.push({
+          user_id: farm.owner_id,
+          kind: 'new_order',
+          title: `New paid order ${order.code} (${formatNaira(order.total)})`,
+          body: `${buyerName} ordered ${summary || 'produce'}.`,
+          link: '/farmer?tab=orders',
+        });
+      }
+    }
+
+    const farmNames = [...new Set(orders.map((o) => farmById.get(o.farm_id)?.name ?? 'Farm'))].join(', ');
+    for (const adm of adminProfiles) {
+      inAppRows.push({
+        user_id: adm.id,
+        kind: 'new_sale',
+        title: `New sale: ${formatNaira(payment.amount)} (${orderCodes})`,
+        body: `${buyerName} paid for ${totalItemCount} item(s) from ${farmNames}.`,
+        link: '/admin?tab=orders',
+      });
+    }
+
+    if (inAppRows.length > 0) {
+      const { error: notifError } = await admin.from('notifications').insert(inAppRows);
+      if (notifError) {
+        console.error('[notifications] Failed to save in-app notifications:', notifError.message);
+      }
+    }
+
+    // 2. Dispatch transactional emails in parallel.
+    const emailTasks: Promise<void>[] = [];
+
+    // 2a. Buyer confirmation receipt email
+    if (buyerEmail) {
+      const buyerDetails = `
+        <div style="background:#f8faf6;border:1px solid #e2e8e0;border-radius:8px;padding:14px;margin-bottom:16px;font-size:13px;line-height:1.6;">
+          <div><strong>Order(s):</strong> ${escapeHtml(orderCodes)}</div>
+          <div><strong>Payment reference:</strong> ${escapeHtml(payment.reference)}</div>
+          <div><strong>Total paid:</strong> ${escapeHtml(formatNaira(payment.amount))}</div>
+          <div><strong>Delivery address:</strong> ${escapeHtml(deliveryAddress)}</div>
+          <div><strong>Delivery window:</strong> Sunday (harvested to order after Thursday cutoff)</div>
+        </div>
+        ${renderItemsTable(allItems)}
+      `;
+      const buyerText = [
+        `Hi ${buyerName},`,
+        '',
+        `Thank you for your FarmDirect order (${orderCodes}).`,
+        `Total paid: ${formatNaira(payment.amount)} (Ref: ${payment.reference})`,
+        `Delivery address: ${deliveryAddress}`,
+        '',
+        'Items:',
+        ...allItems.map((i) => `- ${i.title}${i.detail ? ` (${i.detail})` : ''} x${i.qty}: ${formatNaira(i.unit_price * i.qty)}`),
+        '',
+        appUrl('/account?tab=orders') ? `Track your order: ${appUrl('/account?tab=orders')}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+      emailTasks.push(
+        sendEmail({
+          to: [buyerEmail],
+          subject: `Order confirmed — ${orderCodes} · FarmDirect`,
+          html: renderEmailShell(
+            `Thank you, ${buyerName}! Your order is confirmed`,
+            'We have received your payment and notified the farm(s) to prepare your harvest.',
+            buyerDetails,
+            { label: 'View your orders', url: appUrl('/account?tab=orders') },
+          ),
+          text: buyerText,
+        }),
+      );
+    }
+
+    // 2b. Farmer new-order email(s)
+    for (const order of orders) {
+      const farm = farmById.get(order.farm_id);
+      if (!farm?.owner_id) continue;
+      const owner = profileById.get(farm.owner_id);
+      if (owner && owner.status !== 'active') continue;
+      if (!wantsNotification(owner, 'newOrders', true)) continue;
+
+      const farmerEmail = await resolveUserEmail(admin, farm.owner_id, owner?.email);
+      if (!farmerEmail) continue;
+
+      const orderItems = order.order_items ?? [];
+      const farmerDetails = `
+        <div style="background:#f8faf6;border:1px solid #e2e8e0;border-radius:8px;padding:14px;margin-bottom:16px;font-size:13px;line-height:1.6;">
+          <div><strong>Farm:</strong> ${escapeHtml(farm.name)}</div>
+          <div><strong>Order code:</strong> ${escapeHtml(order.code)}</div>
+          <div><strong>Customer:</strong> ${escapeHtml(buyerName)}</div>
+          <div><strong>Delivery address:</strong> ${escapeHtml(order.address || deliveryAddress)}</div>
+          <div><strong>Order total:</strong> ${escapeHtml(formatNaira(order.total))}</div>
+        </div>
+        ${renderItemsTable(orderItems)}
+      `;
+      const farmerText = [
+        `Hello ${owner?.full_name || farm.name},`,
+        '',
+        `You have a new paid order (${order.code}) on FarmDirect.`,
+        `Customer: ${buyerName}`,
+        `Total: ${formatNaira(order.total)}`,
+        `Delivery address: ${order.address || deliveryAddress}`,
+        '',
+        'Items to fulfil:',
+        ...orderItems.map((i) => `- ${i.title}${i.detail ? ` (${i.detail})` : ''} x${i.qty}: ${formatNaira(i.unit_price * i.qty)}`),
+        '',
+        appUrl('/farmer?tab=orders') ? `Manage order: ${appUrl('/farmer?tab=orders')}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+      emailTasks.push(
+        sendEmail({
+          to: [farmerEmail],
+          subject: `New paid order ${order.code} (${formatNaira(order.total)}) · FarmDirect`,
+          html: renderEmailShell(
+            `New paid order for ${farm.name}`,
+            `Payment has been verified. Please confirm and prepare order ${order.code} for Sunday delivery.`,
+            farmerDetails,
+            { label: 'Confirm order in dashboard', url: appUrl('/farmer?tab=orders') },
+          ),
+          text: farmerText,
+        }),
+      );
+    }
+
+    // 2c. Admin new-sale email(s)
+    const extraAdminEmails = (Deno.env.get('ADMIN_NOTIFICATION_EMAILS') ?? '')
+      .split(',')
+      .map((e) => e.trim())
+      .filter((e) => EMAIL_PATTERN.test(e));
+    const adminEmails = [
+      ...new Set([
+        ...adminProfiles
+          .filter((a) => wantsNotification(a, 'newSales', true))
+          .map((a) => a.email.trim())
+          .filter((e) => EMAIL_PATTERN.test(e)),
+        ...extraAdminEmails,
+      ]),
+    ];
+
+    if (adminEmails.length > 0) {
+      const breakdownRows = orders
+        .map((o) => {
+          const farmName = farmById.get(o.farm_id)?.name ?? 'Farm';
+          return `<li><strong>${escapeHtml(o.code)}</strong> — ${escapeHtml(farmName)}: ${escapeHtml(formatNaira(o.total))} (${o.order_items?.length ?? 0} line(s))</li>`;
+        })
+        .join('');
+      const adminDetails = `
+        <div style="background:#f8faf6;border:1px solid #e2e8e0;border-radius:8px;padding:14px;margin-bottom:16px;font-size:13px;line-height:1.6;">
+          <div><strong>Total sale:</strong> ${escapeHtml(formatNaira(payment.amount))}</div>
+          <div><strong>Payment ref:</strong> ${escapeHtml(payment.reference)}</div>
+          <div><strong>Customer:</strong> ${escapeHtml(buyerName)}${buyerEmail ? ` (${escapeHtml(buyerEmail)})` : ''}</div>
+          <div><strong>Delivery address:</strong> ${escapeHtml(deliveryAddress)}</div>
+        </div>
+        <p style="margin:0 0 6px;font-size:13px;font-weight:600;">Orders created:</p>
+        <ul style="margin:0 0 14px;padding-left:18px;font-size:13px;color:#334155;">${breakdownRows}</ul>
+        ${renderItemsTable(allItems)}
+      `;
+      const adminText = [
+        `New sale on FarmDirect: ${formatNaira(payment.amount)}`,
+        `Reference: ${payment.reference}`,
+        `Customer: ${buyerName}${buyerEmail ? ` (${buyerEmail})` : ''}`,
+        `Delivery address: ${deliveryAddress}`,
+        '',
+        'Orders:',
+        ...orders.map((o) => `- ${o.code} (${farmById.get(o.farm_id)?.name ?? 'Farm'}): ${formatNaira(o.total)}`),
+        '',
+        appUrl('/admin?tab=orders') ? `Open Admin Orders: ${appUrl('/admin?tab=orders')}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+      emailTasks.push(
+        sendEmail({
+          to: adminEmails,
+          subject: `New sale: ${formatNaira(payment.amount)} (${orderCodes}) · FarmDirect`,
+          html: renderEmailShell(
+            `New marketplace sale: ${formatNaira(payment.amount)}`,
+            `A customer payment was just confirmed by Paystack.`,
+            adminDetails,
+            { label: 'View sale in Admin Dashboard', url: appUrl('/admin?tab=orders') },
+          ),
+          text: adminText,
+        }),
+      );
+    }
+
+    await Promise.allSettled(emailTasks);
+  } catch (error) {
+    console.error('[notifications] Unexpected error notifying purchase:', error);
+  }
+}

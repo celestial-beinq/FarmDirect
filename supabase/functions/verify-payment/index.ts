@@ -5,6 +5,7 @@
  * secret key) whether the payment really succeeded — the browser's word is
  * never taken for it — and if so releases the orders.
  */
+import { notifyPaidPurchase } from '../_shared/notifications.ts';
 import {
   HttpError,
   adminClient,
@@ -63,6 +64,9 @@ serve(async (req) => {
   if (error) throw new Error(`confirm_payment failed: ${error.message}`);
   if (outcome === 'amount_mismatch') {
     throw new HttpError(409, 'The amount paid does not match this order. Please contact support.');
+  }
+  if (outcome === 'confirmed') {
+    await notifyPaidPurchase(admin, reference);
   }
 
   return json(req, 200, { status: 'success' });

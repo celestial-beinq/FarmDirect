@@ -8,6 +8,7 @@
  * request must carry a signature made with our Paystack secret key;
  * anything without a valid signature is rejected.
  */
+import { notifyPaidPurchase } from '../_shared/notifications.ts';
 import { adminClient, clientIp, paystackSecret, rateLimit } from '../_shared/server.ts';
 
 async function hmacSha512Hex(secret: string, message: string): Promise<string> {
@@ -56,12 +57,15 @@ Deno.serve(async (req) => {
       Number.isSafeInteger(event.data?.amount) &&
       event.data.amount > 0
     ) {
-      const { error } = await admin.rpc('confirm_payment', {
+      const { data: outcome, error } = await admin.rpc('confirm_payment', {
         p_reference: event.data.reference,
         p_amount_kobo: event.data.amount,
       });
       // An unknown reference (e.g. a payment made outside this site) is not our problem.
       if (error && !error.message.includes('Unknown payment reference')) throw error;
+      if (outcome === 'confirmed') {
+        await notifyPaidPurchase(admin, event.data.reference);
+      }
     }
 
     return new Response('ok', { status: 200 });
