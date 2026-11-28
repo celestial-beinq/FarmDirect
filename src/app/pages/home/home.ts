@@ -102,7 +102,7 @@ export class Home {
       image: IMAGES.vegSpread,
       alt: 'Fresh peppers, tomatoes, carrots, greens and other vegetables',
       float: { label: 'Your basket', icon: 'basket', title: 'Ugu, tomatoes, plantain', meta: 'Harvested Saturday' },
-      side: { image: IMAGES.tomatoes, tag: 'Origin', value: 'Kano', label: 'Plum tomatoes', detail: 'Northern farm' },
+      side: { image: IMAGES.fruitStall, tag: 'Origin', value: 'Benue', label: 'Fresh fruits', detail: 'Orchard farm' },
     },
     {
       key: 'livestock',
