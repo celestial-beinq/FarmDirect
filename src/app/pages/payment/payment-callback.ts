@@ -42,12 +42,21 @@ export class PaymentCallback {
   private readonly cart = inject(CartService);
   private readonly store = inject(StoreService);
   private readonly supabase = inject(Supabase);
+  private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
-  /** Paystack adds "?reference=..." to the return address. */
+  /** Paystack adds "?reference=..." (and "?trxref=...") to the return address. */
   readonly reference = input<string>();
+  readonly trxref = input<string>();
 
+  protected readonly refCode = computed(() => this.reference() || this.trxref() || '');
   protected readonly state = signal<'checking' | 'success' | 'pending' | 'failed'>('checking');
   protected readonly message = signal('');
+  protected readonly needsLogin = signal(false);
+  protected readonly signedIn = computed(() => !!this.auth.userId());
+  protected readonly callbackNextParams = computed(() => {
+    const ref = this.refCode();
+    return { next: ref ? `/payment/callback?reference=${encodeURIComponent(ref)}` : '/account?tab=orders' };
+  });
 
   protected readonly receipt = signal<ReceiptData>({
     orderCode: 'ORD-2048',
@@ -60,7 +69,8 @@ export class PaymentCallback {
 
   constructor() {
     effect(() => {
-      this.reference();
+      this.refCode();
+      if (!this.isBrowser) return;
       untracked(() => void this.check());
     });
   }
@@ -109,23 +119,33 @@ export class PaymentCallback {
   }
 
   protected async check(): Promise<void> {
-    const reference = this.reference();
+    if (!this.isBrowser) return;
+    const reference = this.refCode();
     if (!reference) {
+      this.needsLogin.set(false);
       this.message.set('This page was opened without a payment reference.');
       this.state.set('failed');
       return;
     }
 
+    this.needsLogin.set(false);
     this.state.set('checking');
     await this.auth.ready;
 
     // Snapshot cart items before any clear in case refresh doesn't return immediately
     const cartBackup = [...this.cart.items()];
 
-    const { data, error } = await this.store.verifyPayment(reference);
+    const { data, error, status } = await this.store.verifyPayment(reference);
 
     if (error || !data) {
-      this.message.set(error ?? 'Please try again.');
+      const authRequired =
+        status === 401 || /sign in|session|expired|unauthorized|jwt/i.test(error ?? '');
+      this.needsLogin.set(authRequired);
+      this.message.set(
+        authRequired
+          ? 'Your sign-in session was not found after returning from Paystack. Sign in to finish confirming your payment.'
+          : (error ?? 'Please try again.'),
+      );
       this.state.set('failed');
     } else if (data.status === 'success') {
       await this.store.refresh();

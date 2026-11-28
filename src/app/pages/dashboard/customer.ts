@@ -37,6 +37,10 @@ export class CustomerDashboard {
   private readonly router = inject(Router);
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
+  private readonly reconciledAwaitingIds = new Set<string>();
+  protected readonly verifyingPayments = signal(false);
+  protected readonly verifyFeedback = signal('');
+
   constructor() {
     if (this.isBrowser) {
       void this.auth.ready.then(() => {
@@ -49,6 +53,31 @@ export class CustomerDashboard {
           void this.router.navigate(['/login']);
         }
       });
+      effect(() => {
+        if (!this.store.loaded() || !this.me()) return;
+        const awaiting = this.orders().filter((o) => o.status === 'Awaiting payment');
+        const unseen = awaiting.filter((o) => !this.reconciledAwaitingIds.has(o.id));
+        if (unseen.length > 0) {
+          for (const o of unseen) this.reconciledAwaitingIds.add(o.id);
+          void this.verifyPendingPayments(false);
+        }
+      });
+    }
+  }
+
+  protected async verifyPendingPayments(manual = true): Promise<void> {
+    if (this.verifyingPayments()) return;
+    this.verifyingPayments.set(true);
+    if (manual) this.verifyFeedback.set('');
+    try {
+      const confirmed = await this.store.reconcilePendingPayments();
+      if (confirmed > 0) {
+        this.verifyFeedback.set('Payment confirmed! Your order is now placed.');
+      } else if (manual) {
+        this.verifyFeedback.set('No completed Paystack payment was found for this order yet.');
+      }
+    } finally {
+      this.verifyingPayments.set(false);
     }
   }
 

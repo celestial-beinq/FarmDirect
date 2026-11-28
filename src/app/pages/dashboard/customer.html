@@ -217,10 +217,19 @@
                           </div>
 
                           @if (order.status === 'Awaiting payment') {
-                            <p class="notice" style="margin-bottom: 12px;">
-                              This order has not been paid for. If you already paid, it will update within a
-                              minute or two.
-                            </p>
+                            <div class="notice" style="margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+                              <span>
+                                {{ verifyFeedback() || 'Waiting for payment confirmation. If you were already charged on Paystack, verify now.' }}
+                              </span>
+                              <button
+                                type="button"
+                                class="btn btn--sm btn--primary"
+                                [disabled]="verifyingPayments()"
+                                (click)="verifyPendingPayments(true)"
+                              >
+                                {{ verifyingPayments() ? 'Checking…' : 'Verify Payment' }}
+                              </button>
+                            </div>
                           } @else if (order.status !== 'Cancelled') {
                             <ol class="tracker" [attr.aria-label]="'Order progress: ' + order.status">
                               @for (step of steps; track step; let i = $index) {

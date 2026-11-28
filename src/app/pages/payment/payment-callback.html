@@ -29,8 +29,15 @@
           <h2>We couldn't confirm your payment</h2>
           <p class="muted">{{ message() }}</p>
           <div class="state-actions">
-            <a routerLink="/basket" class="btn btn--primary">Back to Basket</a>
-            <a routerLink="/" class="btn btn--soft">Go Home</a>
+            @if (needsLogin()) {
+              <a routerLink="/login" [queryParams]="callbackNextParams()" class="btn btn--primary">
+                Sign in to Confirm Payment
+              </a>
+              <button type="button" class="btn btn--soft" (click)="check()">Check Again</button>
+            } @else {
+              <button type="button" class="btn btn--primary" (click)="check()">Check Again</button>
+              <a routerLink="/basket" class="btn btn--soft">Back to Basket</a>
+            }
           </div>
         </div>
       }
@@ -106,7 +113,7 @@
             <dl>
               <div>
                 <dt>Transaction ID</dt>
-                <dd class="status__mono">{{ reference() }}</dd>
+                <dd class="status__mono">{{ refCode() }}</dd>
               </div>
               <div>
                 <dt>Transaction Date</dt>
@@ -132,9 +139,15 @@
           </section>
 
           <nav class="status__actions no-print" aria-label="What next">
-            <a routerLink="/account" [queryParams]="{ tab: 'orders' }" class="btn btn--primary btn--block">
-              Track My Order
-            </a>
+            @if (signedIn()) {
+              <a routerLink="/account" [queryParams]="{ tab: 'orders' }" class="btn btn--primary btn--block">
+                Track My Order
+              </a>
+            } @else {
+              <a routerLink="/login" [queryParams]="{ next: '/account?tab=orders' }" class="btn btn--primary btn--block">
+                Sign in to Track My Order
+              </a>
+            }
             <div class="status__actions-row">
               <a routerLink="/crops" class="btn btn--soft">Continue Shopping</a>
               <button type="button" class="btn btn--soft" (click)="printReceipt()">
