@@ -780,12 +780,28 @@
                             </span>
                           </div>
 
-                          <!-- Full visual tracker -->
-                          <ol class="tracker" [attr.aria-label]="'Order progress: ' + order.status">
-                            @for (step of steps; track step; let i = $index) {
-                              <li [class.is-done]="i <= stepIndex(order)">{{ step }}</li>
-                            }
-                          </ol>
+                          @if (order.status === 'Awaiting payment') {
+                            <div class="notice" style="margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+                              <span>
+                                {{ verifyFeedback() || 'Waiting for payment confirmation. If you were already charged on Paystack, verify now.' }}
+                              </span>
+                              <button
+                                type="button"
+                                class="btn btn--sm btn--primary"
+                                [disabled]="verifyingPayments()"
+                                (click)="verifyPendingPayments(true)"
+                              >
+                                {{ verifyingPayments() ? 'Checking…' : 'Verify Payment' }}
+                              </button>
+                            </div>
+                          } @else {
+                            <!-- Full visual tracker -->
+                            <ol class="tracker" [attr.aria-label]="'Order progress: ' + order.status">
+                              @for (step of steps; track step; let i = $index) {
+                                <li [class.is-done]="i <= stepIndex(order)">{{ step }}</li>
+                              }
+                            </ol>
+                          }
 
                           <!-- Items ordered -->
                           <ul class="order__items" style="margin-top: 16px;">

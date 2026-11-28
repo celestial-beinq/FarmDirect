@@ -64,6 +64,7 @@
             <p>Your FarmDirect order has been confirmed successfully.</p>
           </div>
 
+          @if (receipt().items.length > 0 || signedIn()) {
           <section class="status__card" aria-labelledby="order-info">
             <h2 id="order-info">Order Information</h2>
             <dl>
@@ -137,6 +138,11 @@
               </div>
             </dl>
           </section>
+          } @else {
+            <p class="muted" style="text-align: center; margin: 16px 0;">
+              Your payment reference <strong class="status__mono">{{ refCode() }}</strong> has been confirmed. Sign in to view your full receipt and order tracking.
+            </p>
+          }
 
           <nav class="status__actions no-print" aria-label="What next">
             @if (signedIn()) {

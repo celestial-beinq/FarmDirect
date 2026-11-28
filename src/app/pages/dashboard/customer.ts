@@ -434,6 +434,9 @@ export class CustomerDashboard {
   protected readonly openOrders = computed(() =>
     this.orders().filter((o) => o.status !== 'Delivered' && o.status !== 'Cancelled'),
   );
+  protected readonly hasAwaitingPayment = computed(() =>
+    this.orders().some((o) => o.status === 'Awaiting payment'),
+  );
   /** Money actually paid: orders that got past "Awaiting payment". */
   protected readonly spent = computed(() =>
     this.orders()

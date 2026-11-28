@@ -416,8 +416,10 @@
 .crop__tags {
   display: flex;
   gap: 4px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .crop__tags .chip {
@@ -427,10 +429,12 @@
   background: rgba(0, 0, 0, 0.05);
   color: #374151;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .crop__details-link {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 3px;
   font-size: 0.72rem;
@@ -477,17 +481,10 @@
 }
 
 /* ---------- Responsive ---------- */
-@media (max-width: 1000px) {
-  .grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 14px;
-  }
-}
-
-@media (max-width: 860px) {
+@media (max-width: 1024px) {
   .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
+    gap: 16px;
   }
 
   .crop {
