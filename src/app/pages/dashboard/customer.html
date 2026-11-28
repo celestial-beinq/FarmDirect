@@ -20,6 +20,22 @@
           </div>
         </div>
 
+        @if (hasAwaitingPayment()) {
+          <div class="notice" style="margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+            <span>
+              {{ verifyFeedback() || 'You have an order awaiting payment confirmation. If you were already charged on Paystack, check its status now.' }}
+            </span>
+            <button
+              type="button"
+              class="btn btn--sm btn--primary"
+              [disabled]="verifyingPayments()"
+              (click)="verifyPendingPayments(true)"
+            >
+              {{ verifyingPayments() ? 'Checking…' : 'Verify Payment' }}
+            </button>
+          </div>
+        }
+
         <!-- Filter & Search Toolbar -->
         <div class="dash-tools" style="margin: 14px 0 16px;">
           <!-- Search Query -->
@@ -555,6 +571,22 @@
           </p>
         }
 
+        @if (hasAwaitingPayment()) {
+          <div class="notice" style="margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+            <span>
+              {{ verifyFeedback() || 'You have an order awaiting payment confirmation. If you were already charged on Paystack, check its status now.' }}
+            </span>
+            <button
+              type="button"
+              class="btn btn--sm btn--primary"
+              [disabled]="verifyingPayments()"
+              (click)="verifyPendingPayments(true)"
+            >
+              {{ verifyingPayments() ? 'Checking…' : 'Verify Payment' }}
+            </button>
+          </div>
+        }
+
         <div class="stats">
           <div class="stat">
             <span>Orders placed</span><strong>{{ orders().length }}</strong>
@@ -593,7 +625,23 @@
             </div>
           </div>
 
-          <!-- Filter & Search Toolbar -->
+          @if (hasAwaitingPayment()) {
+          <div class="notice" style="margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+            <span>
+              {{ verifyFeedback() || 'You have an order awaiting payment confirmation. If you were already charged on Paystack, check its status now.' }}
+            </span>
+            <button
+              type="button"
+              class="btn btn--sm btn--primary"
+              [disabled]="verifyingPayments()"
+              (click)="verifyPendingPayments(true)"
+            >
+              {{ verifyingPayments() ? 'Checking…' : 'Verify Payment' }}
+            </button>
+          </div>
+        }
+
+        <!-- Filter & Search Toolbar -->
           <div class="dash-tools" style="margin: 14px 0 16px;">
             <!-- Search Query -->
             <label class="dash-search" style="min-width: 200px;">

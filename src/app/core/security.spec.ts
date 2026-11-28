@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Farmer, isFarmerVerified } from './accounts';
+import { AuthService } from './auth.service';
 import { Crop } from './data';
 import { NOTIFY_TOPICS } from './settings.service';
 import { StoreService } from './store.service';
@@ -236,5 +237,83 @@ describe('Security hardening invariants', () => {
     stopB();
     expect(store.live()).toBe(false);
     expect(removeCalls).toBe(1);
+  });
+
+  it('reconciles pending payments on login by calling verify-payment and refreshing', async () => {
+    const invoked: Array<{ name: string; body: unknown }> = [];
+    const emptyOrderQuery = () => ({
+      order: () => Promise.resolve({ data: [], error: null }),
+    });
+    const fakeClient = {
+      auth: {
+        getSession: () => Promise.resolve({ data: { session: null } }),
+        onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
+      },
+      rpc: () => Promise.resolve({ data: [], error: null }),
+      functions: {
+        invoke: (name: string, opts: { body: unknown }) => {
+          invoked.push({ name, body: opts.body });
+          return Promise.resolve({ data: { status: 'success' }, error: null });
+        },
+      },
+      from: (table: string) => {
+        if (table === 'payments') {
+          return {
+            select: () => ({
+              eq: () => ({
+                eq: () => ({
+                  order: () => ({
+                    limit: () =>
+                      Promise.resolve({
+                        data: [{ reference: 'fd_0123456789abcdef0123456789abcdef' }],
+                        error: null,
+                      }),
+                  }),
+                }),
+              }),
+            }),
+          };
+        }
+        return {
+          select: () => ({
+            ...emptyOrderQuery(),
+            limit: () => Promise.resolve({ data: [], error: null }),
+          }),
+        };
+      },
+    };
+
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        {
+          provide: Supabase,
+          useValue: { configured: true, client: fakeClient },
+        },
+      ],
+    });
+
+    const auth = TestBed.inject(AuthService);
+    auth.profile.set({
+      id: 'cust-1',
+      role: 'customer',
+      name: 'Ada Obi',
+      email: 'ada@example.com',
+      phone: '08031234567',
+      address: 'Lekki, Lagos',
+      status: 'active',
+      joined: '2026-11-28T00:00:00Z',
+    });
+
+    const store = TestBed.inject(StoreService);
+    const confirmed = await store.reconcilePendingPayments();
+
+    expect(confirmed).toBe(1);
+    expect(invoked).toEqual([
+      {
+        name: 'verify-payment',
+        body: { reference: 'fd_0123456789abcdef0123456789abcdef' },
+      },
+    ]);
   });
 });
