@@ -384,12 +384,14 @@ export async function notifyPaidPurchase(admin: SupabaseClient, reference: strin
       .split(',')
       .map((e) => e.trim())
       .filter((e) => EMAIL_PATTERN.test(e));
+    const resolvedAdminEmails = await Promise.all(
+      adminProfiles
+        .filter((a) => wantsNotification(a, 'newSales', true))
+        .map((a) => resolveUserEmail(admin, a.id, a.email)),
+    );
     const adminEmails = [
       ...new Set([
-        ...adminProfiles
-          .filter((a) => wantsNotification(a, 'newSales', true))
-          .map((a) => a.email.trim())
-          .filter((e) => EMAIL_PATTERN.test(e)),
+        ...resolvedAdminEmails.filter((e) => EMAIL_PATTERN.test(e)),
         ...extraAdminEmails,
       ]),
     ];

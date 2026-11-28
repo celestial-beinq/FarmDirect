@@ -1,5 +1,5 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
-import { AddressParts, formatAddress,
+import { AddressParts, AppNotification, formatAddress,
   Farmer,
   FarmerStatus,
   Order,
@@ -101,6 +101,9 @@ export class StoreService {
   readonly orders = signal<Order[]>([]);
   /** Profiles this user may see: just their own, or everyone for admins. */
   readonly profiles = signal<Profile[]>([]);
+  /** In-app notifications for the signed-in user (new orders, sales, confirmations). */
+  readonly notifications = signal<AppNotification[]>([]);
+  readonly unreadNotifications = computed(() => this.notifications().filter((n) => !n.readAt));
 
   /** False until the first load has finished. */
   readonly loaded = signal(false);

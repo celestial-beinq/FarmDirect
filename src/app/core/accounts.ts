@@ -119,6 +119,16 @@ export interface Review {
   date: string;
 }
 
+export interface AppNotification {
+  id: string;
+  kind: 'order_confirmation' | 'new_order' | 'new_sale' | 'order_status';
+  title: string;
+  body: string;
+  link: string;
+  readAt: string | null;
+  createdAt: string;
+}
+
 /** Colour for a status badge: good (green), warn (amber) or bad (red). */
 export function tone(status: string): 'good' | 'warn' | 'bad' {
   if (['verified', 'live', 'active', 'Delivered', 'funded'].includes(status)) return 'good';

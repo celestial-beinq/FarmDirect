@@ -79,6 +79,7 @@ const ICONS = {
     'M9.900 9.900a3 3 0 0 0 4.200 4.200',
   ],
   'arrow-left': ['M19 12H5', 'M11 6l-6 6l6 6'],
+  bell: ['M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9', 'M13.73 21a2 2 0 0 1-3.46 0'],
   settings: ['M4 6h10', 'M18 6h2', 'M4 12h4', 'M12 12h8', 'M4 18h8', 'M16 18h4', 'M16 4v4', 'M10 10v4', 'M14 16v4'],
 } satisfies Record<string, string[]>;
 

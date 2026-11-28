@@ -63,6 +63,12 @@ export const NOTIFY_TOPICS: Record<Role, NotifyTopic[]> = {
   ],
   admin: [
     {
+      id: 'newSales',
+      label: 'New sales',
+      hint: 'Email me as soon as a customer pays for an order on the marketplace.',
+      on: true,
+    },
+    {
       id: 'farmerApplications',
       label: 'Farmer applications',
       hint: 'When a farm submits or resubmits its verification documents.',
