@@ -44,9 +44,67 @@
       </div>
     </div>
 
+    <!-- Mobile quick category pills & collapsible filter trigger -->
+    <div class="mobile-filters">
+      <div class="cat-pills" role="group" aria-label="Filter by category">
+        <button
+          type="button"
+          class="cat-pill"
+          [class.is-active]="selected().length === 0"
+          [attr.aria-pressed]="selected().length === 0"
+          (click)="selectSingleCategory('All')"
+        >
+          All
+        </button>
+        @for (category of categories; track category) {
+          <button
+            type="button"
+            class="cat-pill"
+            [class.is-active]="selected().includes(category)"
+            [attr.aria-pressed]="selected().includes(category)"
+            (click)="toggle(category)"
+          >
+            {{ category }}
+          </button>
+        }
+      </div>
+
+      <div class="mobile-filter-actions">
+        <button
+          type="button"
+          class="filter-trigger"
+          [class.is-open]="filtersOpen()"
+          [class.has-active]="extraFilterCount() > 0"
+          [attr.aria-expanded]="filtersOpen()"
+          aria-controls="crops-filter-panel"
+          (click)="toggleFilters()"
+        >
+          <app-icon name="settings" [size]="15" />
+          <span>Filters</span>
+          @if (extraFilterCount() > 0) {
+            <span class="filter-trigger__badge">{{ extraFilterCount() }}</span>
+          }
+          <span class="filter-trigger__chevron">
+            <app-icon name="chevron-right" [size]="15" />
+          </span>
+        </button>
+
+        @if (hasFilters()) {
+          <button type="button" class="mobile-reset-btn" (click)="clear()">
+            Clear all
+          </button>
+        }
+      </div>
+    </div>
+
     <div class="layout">
-      <aside class="filters" aria-label="Filters">
-        <fieldset>
+      <aside
+        id="crops-filter-panel"
+        class="filters"
+        [class.is-open]="filtersOpen()"
+        aria-label="Filters"
+      >
+        <fieldset class="filters__categories">
           <legend>Categories</legend>
           @for (category of categories; track category) {
             <label class="check">
@@ -60,7 +118,7 @@
           }
         </fieldset>
 
-        <fieldset>
+        <fieldset class="filters__group">
           <legend>Farm Region / State</legend>
           <select
             class="field field--select field--block"
@@ -75,40 +133,60 @@
           </select>
         </fieldset>
 
-        <fieldset>
+        <fieldset class="filters__group filters__availability">
           <legend>Availability</legend>
-          <label class="check">
+          <label class="check availability-check">
             <input
               type="checkbox"
+              class="availability-input"
               [checked]="inStockOnly()"
               (change)="toggleInStock($any($event.target).checked)"
             />
-            In Stock Only
+            <span class="availability-label">In Stock Only</span>
+            <span class="toggle-track" aria-hidden="true">
+              <span class="toggle-thumb"></span>
+            </span>
           </label>
         </fieldset>
 
-        <fieldset>
+        <fieldset class="filters__group filters__price">
           <legend>Price Range</legend>
-          <input
-            type="range"
-            min="0"
-            step="100"
-            aria-label="Maximum price"
-            [max]="priceCeiling()"
-            [value]="maxPrice() ?? priceCeiling()"
-            (input)="setMaxPrice($any($event.target).value)"
-          />
-          <div class="range-labels">
-            <span>₦0</span>
-            <span>Up to {{ maxPrice() ?? priceCeiling() | naira }}</span>
+          <div class="price-box">
+            <div class="price-box__head">
+              <span>Maximum budget</span>
+              <span class="price-pill">Up to {{ maxPrice() ?? priceCeiling() | naira }}</span>
+            </div>
+            <input
+              type="range"
+              min="0"
+              step="100"
+              aria-label="Maximum price"
+              [max]="priceCeiling()"
+              [value]="maxPrice() ?? priceCeiling()"
+              (input)="setMaxPrice($any($event.target).value)"
+            />
+            <div class="range-labels">
+              <span>₦0</span>
+              <span class="range-max-desktop">Up to {{ maxPrice() ?? priceCeiling() | naira }}</span>
+              <span class="range-max-mobile">{{ priceCeiling() | naira }}</span>
+            </div>
           </div>
         </fieldset>
 
-        @if (hasFilters()) {
-          <button type="button" class="btn btn--soft btn--block" (click)="clear()">
-            Clear All
+        <div class="filters__footer">
+          @if (hasFilters()) {
+            <button type="button" class="btn btn--soft btn--block filters__clear-btn" (click)="clear()">
+              Clear All
+            </button>
+          }
+          <button
+            type="button"
+            class="btn btn--primary btn--block filters__done-btn"
+            (click)="filtersOpen.set(false)"
+          >
+            Show {{ filtered().length }} {{ filtered().length === 1 ? 'item' : 'items' }}
           </button>
-        }
+        </div>
       </aside>
 
       <div>

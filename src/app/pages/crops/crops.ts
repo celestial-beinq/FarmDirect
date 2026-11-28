@@ -115,6 +115,18 @@ export class Crops {
       this.inStockOnly() ||
       this.maxPrice() !== null,
   );
+  /** Count of drawer-only filters (region, stock, price) shown on the mobile toggle button. */
+  protected readonly extraFilterCount = computed(
+    () =>
+      (this.selectedOrigin() !== 'all' ? 1 : 0) +
+      (this.inStockOnly() ? 1 : 0) +
+      (this.maxPrice() !== null ? 1 : 0),
+  );
+  protected readonly filtersOpen = signal(false);
+
+  protected toggleFilters(): void {
+    this.filtersOpen.update((open) => !open);
+  }
 
   protected setSearch(value: string): void {
     this.search.set(value);
