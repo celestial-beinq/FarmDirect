@@ -11,6 +11,7 @@ payments and reviews. Do the steps in order. It takes about 20 minutes.
 | Supabase publishable / anon key | `.env` (root) | Yes — public by design |
 | Supabase service-role / `sb_secret_` key | Supabase only (Edge Functions) | **Never** |
 | Paystack secret key (`sk_...`) | Supabase function secrets | **Never** |
+| Resend API key (`re_...`) & `EMAIL_FROM` | Supabase function secrets | **Never** |
 
 The two public values are safe to expose because the database's Row Level
 Security decides what each visitor can read or change, and all sensitive
@@ -57,6 +58,10 @@ supabase link --project-ref YOUR_PROJECT_REF
 
 # Secrets stay on the server. Use your own values.
 supabase secrets set PAYSTACK_SECRET_KEY=sk_test_xxxxxxxx
+supabase secrets set RESEND_API_KEY=re_xxxxxxxx
+supabase secrets set EMAIL_FROM="FarmDirect <orders@yourdomain.com>"
+# Optional: extra admin inboxes alerted on every paid sale (active admin accounts are emailed automatically)
+supabase secrets set ADMIN_NOTIFICATION_EMAILS=ops@yourdomain.com
 supabase secrets set SITE_URL=http://localhost:4200
 supabase secrets set ALLOWED_ORIGINS=http://localhost:4200
 

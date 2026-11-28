@@ -145,7 +145,7 @@ export class StoreService {
     const signedIn = !!profile?.id;
     const privilegedFarmReader = profile?.role === 'farmer' || profile?.role === 'admin';
 
-    const [verifiedFarms, ownedOrAllFarms, farmKycs, products, pools, orders, profiles] =
+    const [verifiedFarms, ownedOrAllFarms, farmKycs, products, pools, orders, profiles, notifications] =
       await Promise.all([
         client.rpc('get_verified_farms'),
         privilegedFarmReader
@@ -168,12 +168,35 @@ export class StoreService {
         signedIn
           ? client.from('profiles').select('*').order('created_at')
           : { data: [], error: null },
+        signedIn
+          ? client
+              .from('notifications')
+              .select('id, kind, title, body, link, read_at, created_at')
+              .order('created_at', { ascending: false })
+              .limit(30)
+          : { data: [], error: null },
       ]);
 
-    const failed = [verifiedFarms, ownedOrAllFarms, farmKycs, products, pools, orders, profiles].find(
+    const coreFailed = [verifiedFarms, ownedOrAllFarms, farmKycs, products, pools, orders, profiles].find(
       (r) => r.error,
     );
-    this.error.set(failed ? friendlyError(failed.error) : '');
+    this.error.set(coreFailed ? friendlyError(coreFailed.error) : '');
+
+    if (!notifications.error) {
+      this.notifications.set(
+        (notifications.data ?? []).map((n: any) => ({
+          id: n.id,
+          kind: n.kind,
+          title: n.title,
+          body: n.body,
+          link: n.link,
+          readAt: n.read_at ?? null,
+          createdAt: n.created_at,
+        })),
+      );
+    } else if (!signedIn) {
+      this.notifications.set([]);
+    }
 
     const kycByFarm = new Map<string, any>(
       (farmKycs.data ?? []).map((k: any) => [k.farm_id, k]),
@@ -860,5 +883,32 @@ export class StoreService {
     if (!client) return 'The server is not set up yet.';
     const { error } = await client.from('reviews').delete().eq('id', id);
     return error ? friendlyError(error) : null;
+  }
+
+  async markNotificationRead(id: string): Promise<void> {
+    const now = new Date().toISOString();
+    this.notifications.update((list) =>
+      list.map((n) => (n.id === id && !n.readAt ? { ...n, readAt: now } : n)),
+    );
+    const client = this.supabase.client;
+    if (!client || !isUuid(id)) return;
+    await client.from('notifications').update({ read_at: now }).eq('id', id).is('read_at', null);
+  }
+
+  async markAllNotificationsRead(): Promise<void> {
+    const now = new Date().toISOString();
+    const unreadIds = this.notifications()
+      .filter((n) => !n.readAt)
+      .map((n) => n.id);
+    if (unreadIds.length === 0) return;
+    this.notifications.update((list) => list.map((n) => (n.readAt ? n : { ...n, readAt: now })));
+    const client = this.supabase.client;
+    const userId = this.auth.userId();
+    if (!client || !userId || !isUuid(userId)) return;
+    await client
+      .from('notifications')
+      .update({ read_at: now })
+      .eq('user_id', userId)
+      .is('read_at', null);
   }
 }

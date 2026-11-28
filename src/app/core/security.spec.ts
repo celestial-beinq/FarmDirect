@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Farmer, isFarmerVerified } from './accounts';
 import { Crop } from './data';
+import { NOTIFY_TOPICS } from './settings.service';
 import { StoreService } from './store.service';
 import { Supabase } from './supabase';
 
@@ -93,5 +94,46 @@ describe('Security hardening invariants', () => {
     // Public farm records must not contain KYC/PII, yet liveCrops still renders verified produce.
     expect(isFarmerVerified(publicVerifiedFarm)).toBe(false);
     expect(store.liveCrops().map((c) => c.id)).toEqual(['crop-live-verified']);
+  });
+
+  it('tracks unread notifications and admin new-sales preference', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        {
+          provide: Supabase,
+          useValue: { configured: false, client: null },
+        },
+      ],
+    });
+
+    const store = TestBed.inject(StoreService);
+    store.notifications.set([
+      {
+        id: 'n1',
+        kind: 'new_sale',
+        title: 'New sale: ₦12,000',
+        body: 'Order FD-1001 paid.',
+        link: '/admin?tab=orders',
+        readAt: null,
+        createdAt: '2026-11-28T15:00:00Z',
+      },
+      {
+        id: 'n2',
+        kind: 'new_order',
+        title: 'New order FD-1002',
+        body: 'Plum tomatoes ×2',
+        link: '/farmer?tab=orders',
+        readAt: '2026-11-28T15:05:00Z',
+        createdAt: '2026-11-28T14:50:00Z',
+      },
+    ]);
+
+    expect(store.unreadNotifications().map((n) => n.id)).toEqual(['n1']);
+    await store.markNotificationRead('n1');
+    expect(store.unreadNotifications()).toEqual([]);
+
+    expect(NOTIFY_TOPICS.admin.some((t) => t.id === 'newSales' && t.on)).toBe(true);
+    expect(NOTIFY_TOPICS.farmer.some((t) => t.id === 'newOrders' && t.on)).toBe(true);
   });
 });

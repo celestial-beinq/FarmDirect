@@ -1,5 +1,7 @@
+import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { AppNotification } from '../../core/accounts';
 import { AuthService } from '../../core/auth.service';
 import { StoreService } from '../../core/store.service';
 import { Icon, IconName } from '../../shared/icon';
@@ -22,7 +24,8 @@ export interface DashTab {
  */
 @Component({
   selector: 'app-dash-shell',
-  imports: [RouterLink, Icon],
+  imports: [DatePipe, RouterLink, Icon],
+  host: { '(document:keydown.escape)': 'notificationsOpen.set(false)' },
   template: `
     <section class="dash" [class.dash--side-open]="sidebarOpen()">
       <!-- Mobile Sticky Top Bar (shows on smaller screens) -->
@@ -121,6 +124,67 @@ export interface DashTab {
       </aside>
 
       <div class="dash__main">
+        <div class="dash__top">
+          <div>
+            <span class="dash__crumb">{{ role() }} <b>· {{ activeLabel() }}</b></span>
+          </div>
+          <div class="dash__notif-wrap">
+            <button
+              type="button"
+              class="dash__pill dash__notif-btn"
+              [attr.aria-expanded]="notificationsOpen()"
+              aria-label="Notifications"
+              (click)="toggleNotifications()"
+            >
+              <app-icon name="bell" [size]="16" />
+              <span>Alerts</span>
+              @if (unreadCount() > 0) {
+                <span class="dash__notif-badge">{{ unreadCount() }}</span>
+              }
+            </button>
+
+            @if (notificationsOpen()) {
+              <div class="dash__notif-panel" role="dialog" aria-label="Notifications">
+                <div class="dash__notif-head">
+                  <strong>Notifications</strong>
+                  @if (unreadCount() > 0) {
+                    <button
+                      type="button"
+                      class="dash__notif-clear"
+                      (click)="store.markAllNotificationsRead()"
+                    >
+                      Mark all read
+                    </button>
+                  }
+                </div>
+
+                @if (store.notifications().length > 0) {
+                  <ul class="dash__notif-list">
+                    @for (item of store.notifications().slice(0, 12); track item.id) {
+                      <li>
+                        <button
+                          type="button"
+                          class="dash__notif-item"
+                          [class.is-unread]="!item.readAt"
+                          (click)="openNotification(item)"
+                        >
+                          <strong>{{ item.title }}</strong>
+                          @if (item.body) {
+                            <p>{{ item.body }}</p>
+                          }
+                          <small>{{ item.createdAt | date: 'medium' }}</small>
+                        </button>
+                      </li>
+                    }
+                  </ul>
+                } @else {
+                  <p class="dash__notif-empty">No alerts yet. Paid orders and sales appear here in real time.</p>
+                }
+              </div>
+            }
+          </div>
+        </div>
+
         @if (store.error()) {
           <div class="notice notice--bad" role="alert" style="display: flex; justify-content: space-between; align-items: center;">
             <span>{{ store.error() }}</span>
@@ -159,6 +223,8 @@ export class DashShell {
   );
 
   protected readonly sidebarOpen = signal(false);
+  protected readonly notificationsOpen = signal(false);
+  protected readonly unreadCount = computed(() => this.store.unreadNotifications().length);
 
   protected toggleSidebar(): void {
     this.sidebarOpen.update((open) => !open);
@@ -166,6 +232,18 @@ export class DashShell {
 
   protected closeSidebar(): void {
     this.sidebarOpen.set(false);
+  }
+
+  protected toggleNotifications(): void {
+    this.notificationsOpen.update((open) => !open);
+  }
+
+  protected async openNotification(item: AppNotification): Promise<void> {
+    this.notificationsOpen.set(false);
+    await this.store.markNotificationRead(item.id);
+    if (item.link) {
+      await this.router.navigateByUrl(item.link);
+    }
   }
 
   constructor() {

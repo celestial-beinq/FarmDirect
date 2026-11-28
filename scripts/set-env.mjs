@@ -10,8 +10,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const PUBLIC_KEYS = ['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'SUPABASE_PUBLISHABLE_KEY'];
-const FORBIDDEN_KEY_PATTERN = /(service_role|secret|private|password|access_token|database_url|db_url|webhook)/i;
-const SECRET_VALUE_PATTERN = /^(sk_(test|live)_|sb_secret_|sbp_|postgres(ql)?:\/\/)/i;
+const FORBIDDEN_KEY_PATTERN = /(service_role|secret|private|password|access_token|database_url|db_url|webhook|resend|email_from|admin_notification)/i;
+const SECRET_VALUE_PATTERN = /^(sk_(test|live)_|sb_secret_|sbp_|re_[A-Za-z0-9_]+|postgres(ql)?:\/\/)/i;
 
 function readEnvFile(path) {
   if (!existsSync(path)) return {};
