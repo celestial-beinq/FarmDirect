@@ -133,12 +133,15 @@
               </thead>
               <tbody>
                 @for (order of pagedMyOrders(); track order.id) {
-                  <tr [class.is-expanded]="myOrdersExpandedId() === order.id">
+                  @for (item of order.items; track $index; let count = $count) {
+                  <tr [class.is-expanded]="myOrdersExpandedId() === order.id" [class.is-continued]="$index > 0">
                     <td>
                       <div class="cell-single-line">
                         <strong class="mono" style="font-size: 0.85rem;">{{ order.code }}</strong>
-                        <span class="dot-sep">·</span>
-                        <span class="muted" style="font-size: 0.75rem;">{{ order.items.length }} {{ order.items.length === 1 ? 'item' : 'items' }}</span>
+                        @if (count > 1) {
+                          <span class="dot-sep">·</span>
+                          <span class="muted" style="font-size: 0.75rem;">{{ $index + 1 }} of {{ count }}</span>
+                        }
                       </div>
                     </td>
                     <td>
@@ -154,26 +157,17 @@
                       </div>
                     </td>
                     <td>
-                      <div class="cell-single-line order-items-preview" [title]="itemsTooltip(order)">
-                        @for (item of order.items.slice(0, 3); track $index) {
-                          <img [src]="item.image | photo: 40" [alt]="item.title" class="order-mini-thumb" />
-                        }
-                        @if (order.items.length > 3) {
-                          <span class="order-mini-more">+{{ order.items.length - 3 }}</span>
-                        }
-                        <span style="font-size: 0.75rem; color: #475569;">
-                          {{ itemsSummary(order) }}
-                        </span>
-                        @if (repeatBadge(order); as repeat) {
-                          <span class="repeat-badge" [title]="repeat.tip">
-                            <app-icon name="repeat" [size]="12" />
-                            {{ repeat.label }}
-                          </span>
-                        }
+                      <div
+                        class="cell-single-line order-items-preview"
+                        [title]="item.title + (item.detail ? ' (' + item.detail + ')' : '') + ' × ' + item.qty"
+                      >
+                        <img [src]="item.image | photo: 40" [alt]="item.title" class="order-mini-thumb" />
+                        <span style="font-size: 0.75rem; color: #475569;">{{ item.title }}</span>
+                        <span class="order-qty">×{{ item.qty }}</span>
                       </div>
                     </td>
                     <td class="num">
-                      <strong>{{ order.total | naira }}</strong>
+                      <strong>{{ item.unitPrice * item.qty | naira }}</strong>
                     </td>
                     <td>
                       @if (order.status === 'Cancelled') {
@@ -221,6 +215,7 @@
                       </div>
                     </td>
                   </tr>
+                  }
 
                   @if (myOrdersExpandedId() === order.id) {
                     <tr class="table__expanded-row">
@@ -743,12 +738,15 @@
               </thead>
               <tbody>
                 @for (order of pageOrders(); track order.id) {
-                  <tr [class.is-expanded]="expandedOrderId() === order.id">
+                  @for (item of order.items; track $index; let count = $count) {
+                  <tr [class.is-expanded]="expandedOrderId() === order.id" [class.is-continued]="$index > 0">
                     <td>
                       <div class="cell-single-line">
                         <strong class="mono" style="font-size: 0.85rem;">{{ order.code }}</strong>
-                        <span class="dot-sep">·</span>
-                        <span class="muted" style="font-size: 0.75rem;">{{ order.items.length }} {{ order.items.length === 1 ? 'item' : 'items' }}</span>
+                        @if (count > 1) {
+                          <span class="dot-sep">·</span>
+                          <span class="muted" style="font-size: 0.75rem;">{{ $index + 1 }} of {{ count }}</span>
+                        }
                       </div>
                     </td>
                     <td>
@@ -764,26 +762,17 @@
                       </div>
                     </td>
                     <td>
-                      <div class="cell-single-line order-items-preview" [title]="itemsTooltip(order)">
-                        @for (item of order.items.slice(0, 3); track $index) {
-                          <img [src]="item.image | photo: 40" [alt]="item.title" class="order-mini-thumb" />
-                        }
-                        @if (order.items.length > 3) {
-                          <span class="order-mini-more">+{{ order.items.length - 3 }}</span>
-                        }
-                        <span style="font-size: 0.75rem; color: #475569;">
-                          {{ itemsSummary(order) }}
-                        </span>
-                        @if (repeatBadge(order); as repeat) {
-                          <span class="repeat-badge" [title]="repeat.tip">
-                            <app-icon name="repeat" [size]="12" />
-                            {{ repeat.label }}
-                          </span>
-                        }
+                      <div
+                        class="cell-single-line order-items-preview"
+                        [title]="item.title + (item.detail ? ' (' + item.detail + ')' : '') + ' × ' + item.qty"
+                      >
+                        <img [src]="item.image | photo: 40" [alt]="item.title" class="order-mini-thumb" />
+                        <span style="font-size: 0.75rem; color: #475569;">{{ item.title }}</span>
+                        <span class="order-qty">×{{ item.qty }}</span>
                       </div>
                     </td>
                     <td class="num">
-                      <strong>{{ order.total | naira }}</strong>
+                      <strong>{{ item.unitPrice * item.qty | naira }}</strong>
                     </td>
                     <td>
                       <div
@@ -823,6 +812,7 @@
                       </div>
                     </td>
                   </tr>
+                  }
 
                   @if (expandedOrderId() === order.id) {
                     <tr class="table__expanded-row">
