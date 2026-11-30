@@ -28,7 +28,7 @@ interface OrderRow {
   order_items: OrderItemRow[];
 }
 
-interface ProfileRow {
+export interface ProfileRow {
   id: string;
   role: string;
   full_name: string;
@@ -43,9 +43,9 @@ interface FarmRow {
   name: string;
 }
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-function escapeHtml(value: unknown): string {
+export function escapeHtml(value: unknown): string {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -54,16 +54,16 @@ function escapeHtml(value: unknown): string {
     .replace(/'/g, '&#39;');
 }
 
-function formatNaira(amount: number): string {
+export function formatNaira(amount: number): string {
   return `₦${Math.round(amount).toLocaleString('en-NG')}`;
 }
 
-function appUrl(path: string): string {
+export function appUrl(path: string): string {
   if (!SITE_URL) return '';
   return `${SITE_URL}${path.startsWith('/') ? path : `/${path}`}`;
 }
 
-function renderEmailShell(heading: string, intro: string, bodyHtml: string, cta?: { label: string; url: string }): string {
+export function renderEmailShell(heading: string, intro: string, bodyHtml: string, cta?: { label: string; url: string }): string {
   const ctaBlock = cta?.url
     ? `<p style="margin:24px 0 0;"><a href="${escapeHtml(cta.url)}" style="display:inline-block;background:#193821;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:8px;">${escapeHtml(cta.label)}</a></p>`
     : '';
@@ -114,7 +114,7 @@ function renderItemsTable(items: OrderItemRow[]): string {
   </table>`;
 }
 
-interface EmailRecipient {
+export interface EmailRecipient {
   email: string;
   name?: string;
 }
@@ -156,19 +156,19 @@ function firstEnv(...names: string[]): string {
   return '';
 }
 
-interface SendResult {
+export interface SendResult {
   ok: boolean;
   error?: string;
 }
 
-interface EmailPayload {
+export interface EmailPayload {
   to: EmailRecipient[];
   subject: string;
   html: string;
   text: string;
 }
 
-async function sendEmail(payload: EmailPayload): Promise<SendResult> {
+export async function sendEmail(payload: EmailPayload): Promise<SendResult> {
   const apiKey = firstEnv('BREVO_API_KEY', 'BREVO_KEY', 'SENDINBLUE_API_KEY');
   const rawFrom = firstEnv('EMAIL_FROM', 'BREVO_SENDER_EMAIL', 'SENDER_EMAIL', 'MAIL_FROM', 'FROM_EMAIL');
   const sender = parseSender(rawFrom);
@@ -237,9 +237,9 @@ async function sendEmail(payload: EmailPayload): Promise<SendResult> {
 const PROFILE_COLS_WITH_SETTINGS = 'id, role, full_name, email, status, settings';
 const PROFILE_COLS_BASIC = 'id, role, full_name, email, status';
 
-async function fetchProfiles(
+export async function fetchProfiles(
   admin: SupabaseClient,
-  mode: { role: 'admin'; status: 'active' } | { ids: string[] },
+  mode: { role: 'admin' | 'customer'; status: 'active' } | { ids: string[] },
 ): Promise<ProfileRow[]> {
   if ('ids' in mode && mode.ids.length === 0) return [];
   const queryWith = (cols: string) => {
@@ -259,7 +259,7 @@ async function fetchProfiles(
   return (data ?? []) as unknown as ProfileRow[];
 }
 
-async function resolveUserEmail(admin: SupabaseClient, userId: string, profileEmail?: string): Promise<string> {
+export async function resolveUserEmail(admin: SupabaseClient, userId: string, profileEmail?: string): Promise<string> {
   const cleaned = (profileEmail ?? '').trim();
   if (EMAIL_PATTERN.test(cleaned)) return cleaned;
   const { data, error } = await admin.auth.admin.getUserById(userId);
@@ -269,7 +269,7 @@ async function resolveUserEmail(admin: SupabaseClient, userId: string, profileEm
   return (data.user?.email ?? '').trim();
 }
 
-function wantsNotification(profile: ProfileRow | undefined, topic: string, defaultOn = true): boolean {
+export function wantsNotification(profile: ProfileRow | undefined, topic: string, defaultOn = true): boolean {
   const value = profile?.settings?.notify?.[topic];
   return typeof value === 'boolean' ? value : defaultOn;
 }
