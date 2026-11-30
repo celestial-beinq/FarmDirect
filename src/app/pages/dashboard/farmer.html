@@ -843,68 +843,79 @@
           <header class="rates__head">
             <div>
               <h2>Delivery prices</h2>
-              <p class="muted">
-                What buyers pay per order from your store, by how far they are from your farm.
-                @if (ratesAreDefault()) {
-                  <span class="rates__tag">FarmDirect default prices</span>
-                } @else {
-                  <span class="rates__tag rates__tag--own">Your own prices</span>
-                }
-              </p>
+              <p>What buyers pay per order from your store, based on how far they are from your farm.</p>
             </div>
+            @if (ratesAreDefault()) {
+              <span class="rates__tag">Default prices</span>
+            } @else {
+              <span class="rates__tag rates__tag--own">Your prices</span>
+            }
           </header>
 
-          <form (submit)="$event.preventDefault(); saveRates()">
-            <ul class="rates__list">
+          <form class="rates__body" (submit)="$event.preventDefault(); saveRates()">
+            <div class="rates__tiles">
               @for (b of deliveryBands(); track b.band) {
-                <li class="rates__row" [class]="'rates__row rates__row--' + b.band">
-                  <div class="rates__zone">
-                    <span class="rates__dot" aria-hidden="true"></span>
-                    <div>
-                      <strong>{{ b.label }}</strong>
-                      <small>{{ b.states.length }} {{ b.states.length === 1 ? 'location' : 'locations' }}</small>
-                    </div>
-                  </div>
-
-                  <div class="rates__states">
-                    @if (b.states.length === 0) {
-                      <span class="muted">None</span>
-                    } @else {
-                      @for (s of (expandedBands().has(b.band) ? b.states : b.states.slice(0, 6)); track s) {
-                        <span class="rates__chip">{{ s }}</span>
-                      }
-                      @if (b.states.length > 6) {
-                        <button type="button" class="rates__more" (click)="toggleBand(b.band)">
-                          {{ expandedBands().has(b.band) ? 'Show less' : '+' + (b.states.length - 6) + ' more' }}
-                        </button>
-                      }
-                    }
-                  </div>
-
-                  <label class="rates__price">
-                    <span class="visually-hidden">{{ b.label }} delivery price in naira</span>
-                    <span class="rates__naira" aria-hidden="true">₦</span>
+                <label class="rate-tile" [class]="'rate-tile rate-tile--' + b.band">
+                  <span class="rate-tile__top">
+                    <span class="rate-tile__name">{{ b.label }}</span>
+                    <span class="rate-tile__count">
+                      {{ b.states.length }} {{ b.states.length === 1 ? 'location' : 'locations' }}
+                    </span>
+                  </span>
+                  <span class="rate-tile__where" [title]="b.states.join(', ')">{{ bandSummary(b.states) }}</span>
+                  <span class="rate-tile__price">
+                    <span class="rate-tile__naira" aria-hidden="true">₦</span>
                     <input
                       type="number"
                       inputmode="numeric"
                       min="0"
                       [max]="deliveryFeeCap"
                       step="50"
+                      [attr.aria-label]="b.label + ' delivery price in naira'"
                       [value]="shownRates()[b.band]"
                       (input)="setRate(b.band, $any($event.target).value)"
                       [disabled]="ratesSaving()"
                     />
-                  </label>
-                </li>
+                  </span>
+                  <span class="rate-tile__hint">
+                    @if (shownRates()[b.band] === 0) {
+                      Free delivery
+                    } @else {
+                      Default {{ defaultRates[b.band] | naira }}
+                    }
+                  </span>
+                </label>
               }
-            </ul>
+            </div>
+
+            <div class="rates__map">
+              <div class="rates__map-head">
+                <h3>Where each price applies</h3>
+                <ul class="rates__legend" aria-hidden="true">
+                  @for (b of deliveryBands(); track b.band) {
+                    <li [class]="'rates__legend-item rates__legend-item--' + b.band">{{ b.label }}</li>
+                  }
+                </ul>
+              </div>
+              <ul class="rates__states">
+                @for (s of stateMap(); track s.name) {
+                  <li
+                    [class]="'rates__state rates__state--' + s.band"
+                    [class.is-home]="s.home"
+                    [title]="s.name + ': ' + (shownRates()[s.band] | naira)"
+                  >
+                    {{ s.name }}
+                  </li>
+                }
+              </ul>
+            </div>
 
             <footer class="rates__foot">
-              <p class="muted">
-                ₦0 = free delivery. New prices apply to new orders; paid orders keep their fee.
+              <p>
+                ₦0 means free delivery. Changes apply to new orders; paid orders keep their fee.
                 @if (!ratesAreDefault()) {
                   <button type="button" class="rates__link" (click)="resetRatesToDefault()" [disabled]="ratesSaving()">
-                    Use default prices
+                    Reset to defaults
                   </button>
                 }
               </p>
@@ -922,7 +933,7 @@
           </form>
 
           @if (ratesMessage(); as m) {
-            <p [class]="m.ok ? 'notice' : 'notice notice--bad'" role="status" style="margin: 12px 0 0;">
+            <p [class]="m.ok ? 'notice' : 'notice notice--bad'" role="status" style="margin: 0 18px 16px;">
               {{ m.text }}
             </p>
           }

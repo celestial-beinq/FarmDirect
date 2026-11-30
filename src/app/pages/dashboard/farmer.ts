@@ -368,16 +368,23 @@ export class FarmerDashboard {
     const shown = this.shownRates();
     return (Object.keys(DELIVERY_FEES) as DeliveryBand[]).every((b) => shown[b] === DELIVERY_FEES[b]);
   });
-  /** Bands whose long state list is expanded. */
-  protected readonly expandedBands = signal<ReadonlySet<DeliveryBand>>(new Set());
+  /** Every state and FCT, alphabetically, tagged with the price band a buyer there falls in. */
+  protected readonly stateMap = computed(() => {
+    const from = this.farmLocationText();
+    const home = this.farmState();
+    return NIGERIAN_STATES_FOR_DELIVERY.map((s) => ({
+      name: s === 'FCT' ? 'FCT (Abuja)' : s,
+      band: deliveryFee(from, s).band,
+      home: s === home,
+    }));
+  });
 
-  protected toggleBand(band: DeliveryBand): void {
-    this.expandedBands.update((set) => {
-      const next = new Set(set);
-      if (next.has(band)) next.delete(band);
-      else next.add(band);
-      return next;
-    });
+  /** Short "where" line for a price tile: "Lagos", "Ekiti, Ogun +3", or "31 states". */
+  protected bandSummary(states: readonly string[]): string {
+    if (states.length === 0) return 'No locations';
+    if (states.length > 6) return `${states.length} states`;
+    if (states.length <= 2) return states.join(', ');
+    return `${states.slice(0, 2).join(', ')} +${states.length - 2}`;
   }
 
   protected setRate(band: DeliveryBand, value: string): void {

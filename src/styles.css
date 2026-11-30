@@ -1452,50 +1452,40 @@ select:focus-visible,
   flex: none;
 }
 
-/* Farmer dashboard: delivery price list (one row per distance band) */
-.visually-hidden {
-  position: absolute !important;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-
+/* Farmer dashboard: delivery prices (price tiles + state map) */
 .rates {
   padding: 0;
   overflow: hidden;
 }
 
 .rates__head {
-  padding: 16px 18px 12px;
-  border-bottom: 1px solid var(--dash-border);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px 4px;
 }
 
 .rates__head h2 {
   margin: 0 0 4px;
-  font-size: 1rem;
+  font-size: 1.05rem;
 }
 
 .rates__head p {
   margin: 0;
-  font-size: 0.82rem;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
+  font-size: 0.84rem;
+  color: #64748b;
 }
 
 .rates__tag {
-  padding: 2px 8px;
+  flex: none;
+  padding: 4px 10px;
   border-radius: 999px;
   background: #f1f5f9;
   color: #475569;
-  font-size: 0.7rem;
+  font-size: 0.72rem;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .rates__tag--own {
@@ -1503,142 +1493,229 @@ select:focus-visible,
   color: #047857;
 }
 
-.rates__list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+.rates__body {
+  padding: 16px 20px 0;
 }
 
-.rates__row {
-  display: grid;
-  grid-template-columns: 170px minmax(0, 1fr) 150px;
-  align-items: center;
-  gap: 16px;
-  padding: 14px 18px;
-  border-bottom: 1px solid #f1f5f9;
-  --band: #94a3b8;
-}
-
-.rates__row--sameState {
+/* Band colours, shared by tiles, legend and map */
+.rate-tile--sameState,
+.rates__legend-item--sameState,
+.rates__state--sameState {
   --band: #16a34a;
+  --band-soft: #f0fdf4;
+  --band-line: #bbf7d0;
 }
 
-.rates__row--sameZone {
+.rate-tile--sameZone,
+.rates__legend-item--sameZone,
+.rates__state--sameZone {
   --band: #d97706;
+  --band-soft: #fffbeb;
+  --band-line: #fde68a;
 }
 
-.rates__row--otherZone {
-  --band: #64748b;
+.rate-tile--otherZone,
+.rates__legend-item--otherZone,
+.rates__state--otherZone {
+  --band: #475569;
+  --band-soft: #f8fafc;
+  --band-line: #e2e8f0;
 }
 
-.rates__zone {
+/* Price tiles */
+.rates__tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.rate-tile {
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px 12px;
+  border: 1px solid var(--band-line);
+  border-top: 4px solid var(--band);
+  border-radius: 12px;
+  background: var(--band-soft);
+  cursor: text;
+  transition: box-shadow 0.15s ease;
 }
 
-.rates__zone strong {
-  display: block;
+.rate-tile:focus-within {
+  box-shadow: 0 0 0 3px var(--band-line);
+}
+
+.rate-tile__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rate-tile__name {
   font-size: 0.9rem;
+  font-weight: 700;
   color: #0f172a;
 }
 
-.rates__zone small {
-  font-size: 0.75rem;
-  color: #64748b;
+.rate-tile__count {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--band);
+  white-space: nowrap;
 }
 
-.rates__dot {
-  width: 10px;
-  height: 10px;
-  margin-top: 5px;
+.rate-tile__where {
+  font-size: 0.78rem;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rate-tile__price {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  padding: 2px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.rate-tile:focus-within .rate-tile__price {
+  border-color: var(--band);
+}
+
+.rate-tile__naira {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.rate-tile__price input {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: #0f172a;
+}
+
+.rate-tile__hint {
+  font-size: 0.72rem;
+  color: #94a3b8;
+}
+
+/* State map */
+.rates__map {
+  margin-top: 18px;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--dash-border);
+  border-radius: 12px;
+}
+
+.rates__map-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+}
+
+.rates__map-head h3 {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #334155;
+}
+
+.rates__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rates__legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.74rem;
+  color: #475569;
+}
+
+.rates__legend-item::before {
+  content: '';
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   background: var(--band);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--band) 18%, transparent);
-  flex: none;
 }
 
 .rates__states {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.rates__chip {
-  padding: 3px 9px;
+.rates__state {
+  padding: 4px 10px;
+  border: 1px solid var(--band-line);
   border-radius: 999px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: var(--band-soft);
   color: #334155;
   font-size: 0.74rem;
   font-weight: 500;
   white-space: nowrap;
 }
 
-.rates__more {
-  padding: 3px 9px;
-  border-radius: 999px;
-  border: 1px dashed #cbd5e1;
-  color: #475569;
-  font-size: 0.74rem;
+.rates__state--sameState,
+.rates__state--sameZone {
   font-weight: 600;
-  white-space: nowrap;
+  color: var(--band);
 }
 
-.rates__more:hover,
-.rates__more:focus-visible {
-  border-color: #94a3b8;
-  color: #0f172a;
-}
-
-.rates__price {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 10px;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
-  background: #ffffff;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
-}
-
-.rates__price:focus-within {
+.rates__state.is-home {
+  background: var(--band);
   border-color: var(--band);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--band) 20%, transparent);
+  color: #ffffff;
 }
 
-.rates__naira {
-  font-weight: 700;
-  color: #64748b;
+.rates__state.is-home::after {
+  content: ' · your farm';
+  font-weight: 500;
+  opacity: 0.85;
 }
 
-.rates__price input {
-  width: 100%;
-  min-width: 0;
-  padding: 9px 0;
-  border: 0;
-  outline: none;
-  background: transparent;
-  font-size: 1rem;
-  font-weight: 700;
-  color: #0f172a;
-  text-align: right;
-}
-
+/* Footer */
 .rates__foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 12px;
-  padding: 12px 18px;
+  margin: 16px -20px 0;
+  padding: 12px 20px;
+  border-top: 1px solid var(--dash-border);
   background: #f8fafc;
 }
 
 .rates__foot p {
   margin: 0;
   font-size: 0.76rem;
+  color: #64748b;
 }
 
 .rates__link {
@@ -1654,25 +1731,13 @@ select:focus-visible,
   gap: 8px;
 }
 
-@media (max-width: 720px) {
-  .rates__row {
-    grid-template-columns: minmax(0, 1fr) 130px;
-    grid-template-areas:
-      'zone price'
-      'states states';
-    row-gap: 10px;
+@media (max-width: 760px) {
+  .rates__tiles {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .rates__zone {
-    grid-area: zone;
-  }
-
-  .rates__price {
-    grid-area: price;
-  }
-
-  .rates__states {
-    grid-area: states;
+  .rates__head {
+    flex-direction: column;
   }
 }
 
