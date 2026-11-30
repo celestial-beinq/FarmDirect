@@ -51,13 +51,7 @@ export const NOTIFY_TOPICS: Record<Role, NotifyTopic[]> = {
     {
       id: 'lowStock',
       label: 'Low-stock alerts',
-      hint: 'When a listing drops below your low-stock level or sells out.',
-      on: true,
-    },
-    {
-      id: 'reviews',
-      label: 'New reviews',
-      hint: 'When a customer reviews one of your products.',
+      hint: 'When a listing drops below your low-stock level.',
       on: true,
     },
     {

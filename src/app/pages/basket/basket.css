@@ -245,6 +245,10 @@
   font-size: 1.6rem;
 }
 
+.summary__discount dd {
+  color: #047857;
+}
+
 .summary__note {
   display: flex;
   gap: 10px;

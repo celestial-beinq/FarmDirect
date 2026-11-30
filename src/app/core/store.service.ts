@@ -1039,10 +1039,7 @@ export class StoreService {
         { product_id: productId, customer_id: customerId, rating, comment },
         { onConflict: 'product_id,customer_id' },
       );
-    if (!error) {
-      this.flushEmails();
-      return null;
-    }
+    if (!error) return null;
     return /row-level security/i.test(error.message)
       ? 'You can only review a product after an order containing it has been delivered.'
       : friendlyError(error);

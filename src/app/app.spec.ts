@@ -45,19 +45,54 @@ describe('App', () => {
     expect(cart.items().length).toBe(1);
     expect(cart.count()).toBe(3);
     expect(cart.total()).toBe(1500);
+
+    cart.add({
+      key: 'b',
+      productId: 'p2',
+      kind: 'crop',
+      option: '10 dericas',
+      title: 'Beans',
+      detail: '10 dericas',
+      image: '',
+      unitPrice: 10900,
+      originalUnitPrice: 11010,
+      discountPercent: 1,
+      qty: 1,
+      link: '/crops/p2',
+    });
+    expect(cart.originalTotal()).toBe(12510);
+    expect(cart.total()).toBe(12400);
+    expect(cart.savings()).toBe(110);
   });
 
-  it('should show the same prices the checkout function charges', () => {
+  it('should show the same prices the checkout function charges with max 1% discount', () => {
     // The site and the server share one pricing file; this guards against drift.
     expect(buyOptions({ price: 1200, unit: 'kg' })).toEqual(serverOptions(1200, 'kg'));
     expect(buyOptions({ price: 1200, unit: 'kg' }).map((o) => o.price)).toEqual([
-      6000, 12000, 30000, 17100, 48600,
+      6000, 12000, 30000, 17910, 53460,
     ]);
-    expect(buyOptions({ price: 400, unit: 'bunch' }).map((o) => [o.label, o.price])).toEqual([
-      ['1 bunch', 400],
-      ['5 bunches', 1900],
-      ['10 bunches', 3600],
+    expect(buyOptions({ price: 400, unit: 'bunch' }).map((o) => [o.label, o.price, o.originalPrice, o.discountPercent])).toEqual([
+      ['1 bunch', 400, 400, 0],
+      ['5 bunches', 1990, 2000, 0.5],
+      ['10 bunches', 3960, 4000, 1],
     ]);
+    expect(
+      buyOptions({ price: 1101, unit: 'derica' }).map((o) => [o.label, o.price, o.originalPrice, o.discountPercent]),
+    ).toEqual([
+      ['1 derica', 1101, 1101, 0],
+      ['5 dericas', 5478, 5505, 0.5],
+      ['10 dericas', 10900, 11010, 1],
+    ]);
+
+    for (const unitPrice of [5, 50, 100, 400, 1101, 1200]) {
+      for (const option of buyOptions({ price: unitPrice, unit: 'derica' })) {
+        expect(option.discountPercent).toBeLessThanOrEqual(1);
+        expect((option.originalPrice - option.price) / option.originalPrice).toBeLessThanOrEqual(0.01);
+        if (option.discountPercent === 0) {
+          expect(option.price).toBe(option.originalPrice);
+        }
+      }
+    }
   });
 
   it('should build photo URLs, unit labels, and status colours', () => {

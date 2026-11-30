@@ -1323,7 +1323,16 @@
           <div class="vetting-section-title">What shoppers will pay</div>
           <div class="listing-review__chips">
             @for (o of reviewOptions(); track o.label) {
-              <span>{{ o.label }} · <strong>{{ o.price | naira }}</strong></span>
+              <span>
+                {{ o.label }} ·
+                @if (o.discountPercent > 0) {
+                  <del>{{ o.originalPrice | naira }}</del>
+                }
+                <strong>{{ o.price | naira }}</strong>
+                @if (o.discountPercent > 0) {
+                  <small>({{ o.discountPercent }}% off)</small>
+                }
+              </span>
             }
           </div>
         </div>

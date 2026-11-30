@@ -3,10 +3,11 @@
  * (see supabase/migrations/20261130150000_event_emails.sql):
  *
  *   order_delivered → farmer   (topic "deliveries")
- *   new_review      → farmer   (topic "reviews")
  *   low_stock       → farmer   (topic "lowStock")
- *   out_of_stock    → farmer   (topic "lowStock")
  *   new_product     → buyers   (topic "offers")
+ *
+ * new_review and out_of_stock are still queued but currently turned off
+ * (see ENABLED_KINDS below).
  *
  * Each job ends as 'sent', 'skipped' (nobody to email, with the reason) or
  * 'failed' (retried automatically, up to 5 attempts within 3 days).
@@ -294,7 +295,15 @@ async function newProduct(admin: SupabaseClient, job: OutboxJob): Promise<Outcom
 
 /* -------------------------------- Runner -------------------------------- */
 
+/**
+ * Which queued event emails are actually sent. Purchase emails are separate
+ * (see notifications.ts) and always on. The database still queues the other
+ * kinds; they are recorded as 'skipped' so they can be switched back on here.
+ */
+const ENABLED_KINDS = new Set<OutboxJob['kind']>(['order_delivered', 'low_stock', 'new_product']);
+
 async function handle(admin: SupabaseClient, job: OutboxJob): Promise<Outcome> {
+  if (!ENABLED_KINDS.has(job.kind)) return skipped(`"${job.kind}" emails are turned off.`);
   switch (job.kind) {
     case 'order_delivered':
       return orderDelivered(admin, job);

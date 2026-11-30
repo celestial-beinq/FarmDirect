@@ -80,8 +80,9 @@ select created_at, recipient_key, email, status, attempts, error
 from public.purchase_email_log order by created_at desc limit 50;
 ```
 
-**Event emails** (farmer: order delivered, new review, low stock, sold out;
-buyers: new produce listed) are queued by database triggers in
+**Event emails** (farmer: order delivered, low stock; buyers: new produce
+listed; new-review and sold-out emails are queued but turned off in
+`ENABLED_KINDS` in `supabase/functions/_shared/event-emails.ts`) are queued by database triggers in
 `public.email_outbox` and sent by the `send-notifications` function
 (`supabase functions deploy send-notifications`). Check them with:
 
