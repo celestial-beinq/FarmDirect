@@ -3,7 +3,12 @@
  * of the site itself (stock photos, blog teasers, storage tips).
  * Products, farms, pools and orders live in Supabase — see store.service.ts.
  */
-import { UNIT_PLURALS, buyOptions as priceOptions, unitsFromOption } from '../../../supabase/functions/_shared/pricing';
+import {
+  UNIT_PLURALS,
+  activeDiscount,
+  buyOptions as priceOptions,
+  unitsFromOption,
+} from '../../../supabase/functions/_shared/pricing';
 
 export { UNIT_PLURALS, unitsFromOption } from '../../../supabase/functions/_shared/pricing';
 export type { BuyOption } from '../../../supabase/functions/_shared/pricing';
@@ -107,6 +112,10 @@ export interface Crop {
   status: ProductStatus;
   /** When the listing was created (ISO date); missing on sample data. */
   createdAt?: string;
+  /** Farmer's discount, 0–50% off every pack size (0 = none). */
+  discountPercent?: number;
+  /** When the discount stops (ISO date); missing = until the farmer removes it. */
+  discountEndsAt?: string | null;
 }
 
 /**
@@ -128,8 +137,13 @@ export function newestFirst<T>(list: readonly T[], date: (item: T) => string | u
  * The pack sizes a crop can be bought in. The prices come from the same
  * code the checkout function uses, so what is shown is what is charged.
  */
-export function buyOptions(crop: Pick<Crop, 'price' | 'unit'>) {
-  return priceOptions(crop.price, crop.unit);
+export function buyOptions(crop: Pick<Crop, 'price' | 'unit' | 'discountPercent' | 'discountEndsAt'>) {
+  return priceOptions(crop.price, crop.unit, activeDiscount(crop.discountPercent, crop.discountEndsAt));
+}
+
+/** The farmer's discount on this crop right now (0 when none or expired). */
+export function cropDiscount(crop: Pick<Crop, 'discountPercent' | 'discountEndsAt'>): number {
+  return activeDiscount(crop.discountPercent, crop.discountEndsAt);
 }
 
 /** Photo used for a new listing until the farmer has real photos. */

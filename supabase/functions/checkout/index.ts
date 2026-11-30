@@ -7,7 +7,16 @@
  * Every price is looked up here from the database, so a tampered request
  * cannot buy anything for less than it costs.
  */
-import { buyOptions, unitsFromOption } from '../_shared/pricing.ts';
+import {
+  activeDiscount,
+  applyDiscount,
+  buyOptions,
+  buyerLocation,
+  deliveryFee,
+  farmLocation,
+  needsDelivery,
+  unitsFromOption,
+} from '../_shared/pricing.ts';
 import {
   HttpError,
   SITE_URL,
@@ -81,12 +90,16 @@ serve(async (req) => {
     throw new Error('SITE_URL secret must be configured with an http(s) URL.');
   }
 
-  const lines = parseLines(await req.json().catch(() => null));
+  const body = await req.json().catch(() => null);
+  const lines = parseLines(body);
+  // The total the basket showed the buyer. When sent, we refuse to charge
+  // anything different (e.g. a farmer changed a price in the meantime).
+  const expectedTotal = (body as { expectedTotal?: unknown })?.expectedTotal;
 
   // ---- Who is buying ----
   const { data: profile } = await admin
     .from('profiles')
-    .select('id, role, status, full_name, address, email')
+    .select('id, role, status, full_name, address, address_state, email')
     .eq('id', user.id)
     .single();
   if (!profile || profile.role !== 'customer') {
@@ -104,10 +117,11 @@ serve(async (req) => {
   const { data: products } = await admin
     .from('products')
     .select(
-      'id, farm_id, kind, name, category, price, unit, quantity, image, min_share, status, farms(status)',
+      'id, farm_id, kind, name, category, price, unit, quantity, image, min_share, status, discount_percent, discount_ends_at, farms(status, location)',
     )
     .in('id', productIds);
   const byId = new Map((products ?? []).map((p) => [p.id, p]));
+  const now = Date.now();
 
   const poolIds = [...new Set(lines.map((l) => l.poolId).filter(Boolean))] as string[];
   const { data: pools } = poolIds.length
@@ -139,7 +153,8 @@ serve(async (req) => {
     if (line.kind === 'crop') {
       if (product.kind !== 'crop')
         throw new HttpError(400, 'Your basket contains an item we could not read.');
-      const option = buyOptions(product.price, product.unit).find((o) => o.label === line.option);
+      const discount = activeDiscount(product.discount_percent, product.discount_ends_at, now);
+      const option = buyOptions(product.price, product.unit, discount).find((o) => o.label === line.option);
       const qty = line.qty ?? 0;
       if (!option)
         throw new HttpError(409, `"${product.name}" is no longer sold in that pack size.`);
@@ -168,7 +183,10 @@ serve(async (req) => {
         ...base,
         title: product.name,
         detail: 'Entire animal',
-        unitPrice: product.price,
+        unitPrice: applyDiscount(
+          product.price,
+          activeDiscount(product.discount_percent, product.discount_ends_at, now),
+        ),
         qty: 1,
       };
     }
@@ -219,7 +237,46 @@ serve(async (req) => {
     };
   });
 
-  const total = priced.reduce((sum, l) => sum + l.unitPrice * l.qty, 0);
+  // ---- One order per farm (each farm fulfils its own), with its delivery fee ----
+  const byFarm = new Map<string, PricedLine[]>();
+  for (const line of priced) byFarm.set(line.farmId, [...(byFarm.get(line.farmId) ?? []), line]);
+
+  const farmIds = [...byFarm.keys()];
+  const { data: kycRows } = await admin
+    .from('farm_kyc')
+    .select('farm_id, address_parts')
+    .in('farm_id', farmIds);
+  // KYC stores { home, farm } address parts; the farm's own state is what counts.
+  const kycState = new Map(
+    (kycRows ?? []).map((k) => [
+      k.farm_id,
+      String((k.address_parts as { farm?: { state?: unknown } } | null)?.farm?.state ?? ''),
+    ]),
+  );
+  const farmLocationById = new Map(
+    (products ?? []).map((p) => [p.farm_id, (p.farms as unknown as { location?: string } | null)?.location ?? '']),
+  );
+  const buyerAt = buyerLocation(profile.address_state, profile.address);
+
+  const farmOrders = farmIds.map((farmId) => {
+    const farmLines = byFarm.get(farmId)!;
+    const subtotal = farmLines.reduce((sum, l) => sum + l.unitPrice * l.qty, 0);
+    const fee = needsDelivery(farmLines.map((l) => l.kind))
+      ? deliveryFee(farmLocation(kycState.get(farmId), farmLocationById.get(farmId)), buyerAt).fee
+      : 0;
+    return { farmId, farmLines, deliveryFee: fee, total: subtotal + fee };
+  });
+
+  // Exactly what Paystack will debit: items after farmer discounts + delivery.
+  const total = farmOrders.reduce((sum, o) => sum + o.total, 0);
+
+  if (typeof expectedTotal === 'number' && expectedTotal !== total) {
+    return json(req, 409, {
+      error: `Prices or delivery fees have changed. Your new total is ₦${total.toLocaleString('en-NG')}. Please review your basket and pay again.`,
+      code: 'total_changed',
+      total,
+    });
+  }
 
   // ---- Record the payment, pools, orders and items ----
   const reference = `fd_${crypto.randomUUID().replaceAll('-', '')}`;
@@ -247,11 +304,7 @@ serve(async (req) => {
     line.poolId = pool.id;
   }
 
-  // One order per farm, because each farm fulfils its own.
-  const byFarm = new Map<string, PricedLine[]>();
-  for (const line of priced) byFarm.set(line.farmId, [...(byFarm.get(line.farmId) ?? []), line]);
-
-  for (const [farmId, farmLines] of byFarm) {
+  for (const { farmId, farmLines, deliveryFee: fee, total: orderTotal } of farmOrders) {
     const { data: order, error } = await admin
       .from('orders')
       .insert({
@@ -259,7 +312,8 @@ serve(async (req) => {
         customer_name: profile.full_name,
         farm_id: farmId,
         payment_id: payment.id,
-        total: farmLines.reduce((sum, l) => sum + l.unitPrice * l.qty, 0),
+        total: orderTotal,
+        delivery_fee: fee,
         address: profile.address,
       })
       .select('id')
@@ -306,5 +360,5 @@ serve(async (req) => {
     throw new HttpError(502, 'We could not reach the payment provider. Please try again.');
   }
 
-  return json(req, 200, { authorizationUrl: result.data.authorization_url, reference });
+  return json(req, 200, { authorizationUrl: result.data.authorization_url, reference, amount: total });
 });

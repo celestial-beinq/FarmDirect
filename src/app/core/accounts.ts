@@ -104,7 +104,10 @@ export interface Order {
   paymentId?: string;
   date: string;
   items: OrderItem[];
+  /** What the buyer paid for this order, delivery fee included. */
   total: number;
+  /** Delivery fee included in `total` (0 on older orders). */
+  deliveryFee?: number;
   status: OrderStatus;
   address: string;
 }

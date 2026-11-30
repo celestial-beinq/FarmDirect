@@ -276,6 +276,8 @@ export class StoreService {
               farmerId: p.farm_id,
               status: p.status,
               createdAt: p.created_at,
+              discountPercent: Number(p.discount_percent ?? 0),
+              discountEndsAt: p.discount_ends_at ?? null,
             };
           })
         : (this.supabase.configured ? [] : MOCK_CROPS),
@@ -328,6 +330,7 @@ export class StoreService {
             paymentId: o.payment_id,
             date: o.created_at,
             total: o.total,
+            deliveryFee: Number(o.delivery_fee ?? 0),
             status: o.status,
             address: o.address,
             items: (o.order_items ?? []).map((i: any) => ({
