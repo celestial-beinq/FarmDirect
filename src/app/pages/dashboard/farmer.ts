@@ -15,7 +15,8 @@ import {
   tone,
 } from '../../core/accounts';
 import { AuthService } from '../../core/auth.service';
-import { CROP_CATEGORIES, Crop, UNIT_PLURALS, newestFirst } from '../../core/data';
+import { CROP_CATEGORIES, Crop, UNIT_PLURALS, newestFirst, photo } from '../../core/data';
+import { ImageResizeError, MAX_UPLOAD_BYTES, compressImage } from '../../core/image-resize';
 import { sanitizeNumber, sanitizeText, sanitizeUrl } from '../../core/sanitizer';
 import { ProductForm, StoreService } from '../../core/store.service';
 import { Icon } from '../../shared/icon';

@@ -131,6 +131,37 @@
                   (input)="setField('quantity', $any($event.target).value)"
                 />
               </label>
+              <div class="wide produce-photo">
+                <span class="produce-photo__label">Produce photo</span>
+                <div class="produce-photo__row">
+                  <div class="produce-photo__preview">
+                    @if (photoPreview()) {
+                      <img [src]="photoPreview()" alt="Produce photo preview" />
+                    } @else {
+                      <app-icon name="leaf" [size]="22" />
+                    }
+                  </div>
+                  <div class="produce-photo__body">
+                    <label class="btn btn--sm btn--soft produce-photo__pick" [class.is-busy]="photoBusy()">
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        (change)="onPhotoPicked($event)"
+                        [disabled]="photoBusy() || saving()"
+                      />
+                      {{ photoBusy() ? 'Preparing photo…' : photoPreview() ? 'Change photo' : 'Upload photo' }}
+                    </label>
+                    <small class="muted">
+                      @if (photoInfo()) {
+                        {{ photoInfo() }}
+                      } @else {
+                        JPG, PNG or WebP up to 10 MB. We shrink it to under {{ maxPhotoKb }} KB to save space.
+                        @if (editing() === 'new') { No photo? We'll use a stock image for the category. }
+                      }
+                    </small>
+                  </div>
+                </div>
+              </div>
               <label class="wide">
                 Description
                 <textarea
@@ -141,10 +172,14 @@
                 ></textarea>
               </label>
               <div class="form__foot">
-                <button type="submit" class="btn btn--primary">
-                  {{ editing() === 'new' ? 'Submit for Approval' : 'Save Changes' }}
+                <button type="submit" class="btn btn--primary" [disabled]="saving() || photoBusy()">
+                  @if (saving()) {
+                    Saving…
+                  } @else {
+                    {{ editing() === 'new' ? 'Submit for Approval' : 'Save Changes' }}
+                  }
                 </button>
-                <button type="button" class="btn btn--ghost" (click)="editing.set(null)">
+                <button type="button" class="btn btn--ghost" (click)="cancelEdit()" [disabled]="saving()">
                   Cancel
                 </button>
                 @if (formError()) {
