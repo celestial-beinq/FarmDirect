@@ -581,6 +581,12 @@ export class StoreService {
     const client = this.supabase.client;
     if (!client) return null;
 
+    const err = await this.change((c) => c.from('farms').update({ status }).eq('id', id));
+    if (err) {
+      await this.refresh();
+      return err;
+    }
+
     if (notes !== undefined) {
       const { error: notesError } = await client
         .from('farm_kyc')
@@ -591,11 +597,9 @@ export class StoreService {
         await this.refresh();
         return message;
       }
+      await this.refresh();
     }
-
-    const err = await this.change((c) => c.from('farms').update({ status }).eq('id', id));
-    if (err) await this.refresh();
-    return err;
+    return null;
   }
 
   async submitFarmerVerification(
@@ -901,22 +905,33 @@ export class StoreService {
   /** Reviews for the given products, newest first. With no ids, all reviews. */
   async loadReviews(productIds?: string[]): Promise<Review[]> {
     const client = this.supabase.client;
+    if (client) {
+      await this.auth.ready;
+    }
     const columns = this.auth.userId()
-      ? '*'
+      ? 'id, product_id, customer_id, author_name, rating, comment, created_at'
       : 'id, product_id, author_name, rating, comment, created_at';
     let list: Review[] = [];
     if (client && productIds && productIds.length > 0) {
       let query = client.from('reviews').select(columns).order('created_at', { ascending: false });
       query = query.in('product_id', productIds);
-      const { data } = await query.limit(200);
-      list = (data ?? []).map(toReview);
+      const { data, error } = await query.limit(200);
+      if (error) {
+        this.error.set(friendlyError(error));
+      } else {
+        list = (data ?? []).map(toReview);
+      }
     } else if (client && !productIds) {
-      const { data } = await client
+      const { data, error } = await client
         .from('reviews')
         .select(columns)
         .order('created_at', { ascending: false })
         .limit(200);
-      list = (data ?? []).map(toReview);
+      if (error) {
+        this.error.set(friendlyError(error));
+      } else {
+        list = (data ?? []).map(toReview);
+      }
     }
     if (list.length === 0 && !this.supabase.configured) {
       list = productIds

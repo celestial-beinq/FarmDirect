@@ -316,4 +316,114 @@ describe('Security hardening invariants', () => {
       },
     ]);
   });
+
+  it('never queries private farms or farm_kyc for shoppers and selects anon-safe review columns', async () => {
+    const queriedTables: string[] = [];
+    const reviewSelects: string[] = [];
+    const emptyOrderQuery = () => ({
+      order: () => Promise.resolve({ data: [], error: null }),
+    });
+    const fakeClient = {
+      auth: {
+        getSession: () => Promise.resolve({ data: { session: null } }),
+        onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
+      },
+      rpc: () => Promise.resolve({ data: [], error: null }),
+      from: (table: string) => {
+        queriedTables.push(table);
+        if (table === 'reviews') {
+          return {
+            select: (cols: string) => {
+              reviewSelects.push(cols);
+              return {
+                order: () => ({
+                  in: () => ({
+                    limit: () => Promise.resolve({ data: [], error: null }),
+                  }),
+                  limit: () => Promise.resolve({ data: [], error: null }),
+                }),
+              };
+            },
+          };
+        }
+        return {
+          select: () => emptyOrderQuery(),
+        };
+      },
+    };
+
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        {
+          provide: Supabase,
+          useValue: { configured: true, client: fakeClient },
+        },
+      ],
+    });
+
+    const store = TestBed.inject(StoreService);
+    await store.refresh();
+    await store.loadReviews(['prod-1']);
+
+    expect(queriedTables).not.toContain('farms');
+    expect(queriedTables).not.toContain('farm_kyc');
+    expect(reviewSelects).toEqual(['id, product_id, author_name, rating, comment, created_at']);
+  });
+
+  it('does not write farm_kyc notes when verifying an incomplete farm dossier', async () => {
+    const kycWrites: unknown[] = [];
+    const fakeClient = {
+      auth: {
+        getSession: () => Promise.resolve({ data: { session: null } }),
+        onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
+      },
+      rpc: () => Promise.resolve({ data: [], error: null }),
+      from: (table: string) => {
+        if (table === 'farm_kyc') {
+          return {
+            upsert: (row: unknown) => {
+              kycWrites.push(row);
+              return Promise.resolve({ error: null });
+            },
+          };
+        }
+        return {
+          select: () => ({
+            order: () => Promise.resolve({ data: [], error: null }),
+          }),
+          update: () => ({
+            eq: () => Promise.resolve({ error: null }),
+          }),
+        };
+      },
+    };
+
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        {
+          provide: Supabase,
+          useValue: { configured: true, client: fakeClient },
+        },
+      ],
+    });
+
+    const store = TestBed.inject(StoreService);
+    store.farmers.set([
+      {
+        id: 'farm-incomplete',
+        ownerId: 'owner-1',
+        name: 'Incomplete Farm',
+        location: 'Jos, Plateau State',
+        status: 'pending',
+        joined: '2026-11-28T00:00:00Z',
+        nin: '123',
+      },
+    ]);
+
+    const err = await store.setFarmerStatus('farm-incomplete', 'verified', 'Approved');
+    expect(err).toContain('Cannot verify farm');
+    expect(kycWrites).toEqual([]);
+  });
 });

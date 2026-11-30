@@ -32,7 +32,7 @@ first push, run `git status` and check none of them appear.
    supabase link --project-ref YOUR_PROJECT_REF
    supabase db push
    ```
-   or by pasting each `.sql` file in `supabase/migrations/` in chronological order into the Supabase **SQL Editor** (through `20261128000000_security_hardening.sql`).
+   or by pasting each `.sql` file in `supabase/migrations/` in chronological order into the Supabase **SQL Editor** (all files in filename order).
 3. **Turn off Email Confirmation during development** to avoid email rate limits:
    In your dashboard, go to **Authentication → Providers → Email** and toggle **Confirm email** to **OFF** (click Save). Remember to turn it back **ON** for production.
 4. Optional: paste and run `supabase/seed.sql` to add sample farms, produce

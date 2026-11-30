@@ -367,6 +367,7 @@ export class Reviews {
   constructor() {
     effect(() => {
       this.productId();
+      this.auth.userId();
       untracked(() => void this.load());
     });
   }

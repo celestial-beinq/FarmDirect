@@ -2292,7 +2292,7 @@ export class Login implements OnInit, OnDestroy {
   /** Verifies the email confirmation code entered by the customer. */
   /** Keeps only digits, and checks the code as soon as all of them are in. */
   protected onCodeInput(input: HTMLInputElement): void {
-    const digits = input.value.replace(/D/g, '').slice(0, this.codeLength);
+    const digits = input.value.replace(/\D/g, '').slice(0, this.codeLength);
     input.value = digits;
     this.confirmationCode.set(digits);
     this.error.set('');
@@ -2336,7 +2336,7 @@ export class Login implements OnInit, OnDestroy {
       const destinationUrl = this.postLoginDestination();
       const toBasket = destinationUrl === '/basket';
       this.verified.set({
-        name: (profile?.name ?? '').split(/s+/)[0],
+        name: (profile?.name ?? '').split(/\s+/)[0],
         destination: toBasket
           ? 'your basket'
           : destinationUrl.startsWith('/payment/')
