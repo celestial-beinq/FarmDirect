@@ -173,9 +173,26 @@
 .line__pricing {
   display: flex;
   align-items: baseline;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 6px;
   text-align: right;
   margin-left: auto;
+}
+
+.line__discount-badge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #def7ec;
+  color: #03543f;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.line__original-price {
+  font-size: 0.85rem;
+  color: var(--muted);
+  text-decoration: line-through;
 }
 
 .line__price {

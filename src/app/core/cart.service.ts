@@ -18,6 +18,10 @@ export interface CartItem {
    * contribution, which the server validates against the pool).
    */
   unitPrice: number;
+  /** Undiscounted price per pack when a bulk discount applies. */
+  originalUnitPrice?: number;
+  /** Applied bulk discount percentage (0–1%). */
+  discountPercent?: number;
   qty: number;
   /** Whole animals and pool shares are one-off — no quantity stepper. */
   fixedQty?: boolean;
@@ -32,6 +36,10 @@ export class CartService {
   readonly items = signal<CartItem[]>([]);
   readonly count = computed(() => this.items().reduce((n, i) => n + i.qty, 0));
   readonly total = computed(() => this.items().reduce((n, i) => n + i.qty * i.unitPrice, 0));
+  readonly originalTotal = computed(() =>
+    this.items().reduce((n, i) => n + i.qty * (i.originalUnitPrice ?? i.unitPrice), 0),
+  );
+  readonly savings = computed(() => Math.max(0, this.originalTotal() - this.total()));
 
   /** Short confirmation shown by the app shell after something is added. */
   readonly notice = signal<string | null>(null);
@@ -68,7 +76,17 @@ export class CartService {
       const existing = items.find((i) => i.key === item.key);
       if (!existing) return [...items, item];
       return items.map((i) =>
-        i.key !== item.key ? i : item.fixedQty ? item : { ...i, qty: i.qty + item.qty },
+        i.key !== item.key
+          ? i
+          : item.fixedQty
+            ? item
+            : {
+                ...i,
+                unitPrice: item.unitPrice,
+                originalUnitPrice: item.originalUnitPrice,
+                discountPercent: item.discountPercent,
+                qty: i.qty + item.qty,
+              },
       );
     });
     this.notice.set(`${item.title} added to your basket`);
