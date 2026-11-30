@@ -80,6 +80,16 @@ select created_at, recipient_key, email, status, attempts, error
 from public.purchase_email_log order by created_at desc limit 50;
 ```
 
+**Event emails** (farmer: order delivered, new review, low stock, sold out;
+buyers: new produce listed) are queued by database triggers in
+`public.email_outbox` and sent by the `send-notifications` function
+(`supabase functions deploy send-notifications`). Check them with:
+
+```sql
+select kind, status, recipients, attempts, error, created_at
+from public.email_outbox order by created_at desc limit 50;
+```
+
 Common causes: `EMAIL_FROM` is not a verified sender in Brevo (status 400),
 the Brevo key is an SMTP key (`xsmtpsib-`) instead of an API key (`xkeysib-`),
 Brevo IP blocking is on (status 401), or the product belongs to a seed farm

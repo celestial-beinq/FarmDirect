@@ -41,7 +41,12 @@ export interface ProductForm {
   unit: string;
   quantity?: number;
   description: string;
+  /** Uploaded photo URL (product-images bucket). Empty = keep / use default. */
+  image?: string;
 }
+
+/** Public URLs of farmer-uploaded photos contain this path. */
+const PRODUCT_IMAGE_PATH = '/storage/v1/object/public/product-images/';
 
 const CROP_CATEGORY_SET = new Set<string>(['Vegetables', 'Fruits', 'Tubers', 'Grains']);
 
@@ -58,6 +63,11 @@ function cleanProductForm(form: ProductForm): ProductForm {
     unit: sanitizeText(form.unit, 20) || 'kg',
     quantity: Math.floor(sanitizeNumber(form.quantity ?? 0, 0, 1_000_000)),
     description: sanitizeText(form.description, 2000),
+    // Only our own uploaded photos (https, no quotes/spaces) are accepted here.
+    image:
+      form.image && /^https:\/\/[^\s"'<>`\\]+$/.test(form.image) && form.image.length <= 500
+        ? form.image
+        : undefined,
   };
 }
 
@@ -472,6 +482,7 @@ export class StoreService {
     }
 
     const quantity = Math.max(0, Math.floor(form.quantity ?? 0));
+    const image = form.image || DEFAULT_IMAGE[form.category];
     const newCrop: Crop = {
       id: `crop-${Date.now()}`,
       name: form.name,
@@ -480,8 +491,8 @@ export class StoreService {
       unit: form.unit,
       quantity,
       description: form.description,
-      image: DEFAULT_IMAGE[form.category],
-      gallery: [DEFAULT_IMAGE[form.category]],
+      image,
+      gallery: [image],
       origin: farm.location || 'Verified Nigerian Farm',
       highlights: ['Fresh harvest', 'Harvested to order'],
       tags: ['New Harvest'],
@@ -502,9 +513,54 @@ export class StoreService {
         unit: form.unit,
         quantity,
         description: form.description,
-        image: DEFAULT_IMAGE[form.category],
+        image,
+        ...(form.image ? { gallery: [form.image] } : {}),
       }),
     );
+  }
+
+  /**
+   * Uploads an already-shrunk produce photo to the farm's own folder and
+   * returns its public URL. The bucket only accepts small images, and only
+   * into the signed-in farmer's folder.
+   */
+  async uploadProductImage(farmId: string, photo: Blob): Promise<{ url?: string; error?: string }> {
+    const client = this.supabase.client;
+    // Preview mode has no storage: keep the photo in memory for this session.
+    if (!client) return { url: URL.createObjectURL(photo) };
+    if (!isUuid(farmId)) return { error: 'Farm record not found.' };
+
+    const ext = photo.type === 'image/webp' ? 'webp' : photo.type === 'image/png' ? 'png' : 'jpg';
+    const random = Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) =>
+      b.toString(16).padStart(2, '0'),
+    ).join('');
+    const path = `${farmId}/${Date.now()}-${random}.${ext}`;
+
+    const { error } = await client.storage.from('product-images').upload(path, photo, {
+      contentType: photo.type,
+      cacheControl: '31536000',
+      upsert: false,
+    });
+    if (error) {
+      return {
+        error: /size|exceed|too large|413/i.test(error.message)
+          ? 'That photo is still too large. Please choose a smaller one.'
+          : /row-level security|unauthorized|403/i.test(error.message)
+            ? 'You can only upload photos for your own farm.'
+            : friendlyError(error),
+      };
+    }
+    return { url: client.storage.from('product-images').getPublicUrl(path).data.publicUrl };
+  }
+
+  /** Deletes a farmer-uploaded photo (e.g. after it was replaced). Best effort. */
+  async deleteProductImage(url: string | undefined): Promise<void> {
+    const client = this.supabase.client;
+    if (!client || !url) return;
+    const at = url.indexOf(PRODUCT_IMAGE_PATH);
+    if (at < 0) return; // a built-in photo, not one of ours
+    const path = decodeURIComponent(url.slice(at + PRODUCT_IMAGE_PATH.length).split('?')[0]);
+    await client.storage.from('product-images').remove([path]).catch(() => undefined);
   }
 
   updateProduct(id: string, rawForm: ProductForm, wasRejected: boolean) {
@@ -522,6 +578,7 @@ export class StoreService {
               unit: form.unit,
               quantity,
               description: form.description,
+              ...(form.image ? { image: form.image, gallery: [form.image] } : {}),
               status: wasRejected ? 'pending' : c.status,
             }
           : c,
@@ -539,6 +596,7 @@ export class StoreService {
           unit: form.unit,
           quantity,
           description: form.description,
+          ...(form.image ? { image: form.image, gallery: [form.image] } : {}),
           // An edited listing that was rejected goes back for another review.
           ...(wasRejected ? { status: 'pending' } : {}),
         })

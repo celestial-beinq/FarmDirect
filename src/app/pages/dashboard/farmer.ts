@@ -650,6 +650,7 @@ export class FarmerDashboard {
     this.listingGateNotice.set(null);
     this.form.set(EMPTY_FORM);
     this.formError.set('');
+    this.resetPhoto('');
     this.editing.set('new');
   }
 
@@ -663,7 +664,55 @@ export class FarmerDashboard {
       description: product.description,
     });
     this.formError.set('');
+    this.resetPhoto(product.image ? photo(product.image, 400) : '');
     this.editing.set(product.id);
+  }
+
+  /* ---- Produce photo (shrunk in the browser, uploaded on save) ---- */
+  protected readonly maxPhotoKb = Math.round(MAX_UPLOAD_BYTES / 1024);
+  /** The new, already-shrunk photo waiting to be uploaded when the form is saved. */
+  private readonly photoBlob = signal<Blob | null>(null);
+  /** What the form shows: the new photo's preview, or the listing's current photo. */
+  protected readonly photoPreview = signal('');
+  protected readonly photoBusy = signal(false);
+  protected readonly photoInfo = signal('');
+  protected readonly saving = signal(false);
+
+  private resetPhoto(current: string): void {
+    const old = this.photoPreview();
+    if (old.startsWith('blob:')) URL.revokeObjectURL(old);
+    this.photoBlob.set(null);
+    this.photoPreview.set(current);
+    this.photoInfo.set('');
+  }
+
+  protected async onPhotoPicked(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = ''; // allow picking the same file again
+    if (!file) return;
+
+    this.formError.set('');
+    this.photoBusy.set(true);
+    try {
+      const blob = await compressImage(file);
+      const old = this.photoPreview();
+      if (old.startsWith('blob:')) URL.revokeObjectURL(old);
+      this.photoBlob.set(blob);
+      this.photoPreview.set(URL.createObjectURL(blob));
+      this.photoInfo.set(
+        `Ready: shrunk from ${Math.max(1, Math.round(file.size / 1024))} KB to ${Math.max(1, Math.round(blob.size / 1024))} KB.`,
+      );
+    } catch (err) {
+      this.formError.set(err instanceof ImageResizeError ? err.message : 'That photo could not be used.');
+    } finally {
+      this.photoBusy.set(false);
+    }
+  }
+
+  protected cancelEdit(): void {
+    this.resetPhoto('');
+    this.editing.set(null);
   }
 
   protected setField(field: keyof ProductForm, value: string): void {
@@ -700,17 +749,36 @@ export class FarmerDashboard {
 
     if (form.name.length < 2) return this.formError.set('Give the listing a name.');
     if (form.price <= 0) return this.formError.set('Enter a price above ₦0.');
+    if (this.photoBusy() || this.saving()) return;
 
-    const error =
-      editing === 'new'
-        ? await this.store.addProduct(me.id, form)
-        : await this.store.updateProduct(
-            editing,
-            form,
-            this.products().find((p) => p.id === editing)?.status === 'rejected',
-          );
-    if (error) return this.formError.set(error);
-    this.editing.set(null);
+    this.saving.set(true);
+    try {
+      // Upload the new photo first, so the listing is saved with its URL.
+      const blob = this.photoBlob();
+      if (blob) {
+        const upload = await this.store.uploadProductImage(me.id, blob);
+        if (upload.error || !upload.url) return this.formError.set(upload.error ?? 'Photo upload failed.');
+        form.image = upload.url;
+      }
+
+      const previous = this.products().find((p) => p.id === editing);
+      const error =
+        editing === 'new'
+          ? await this.store.addProduct(me.id, form)
+          : await this.store.updateProduct(editing, form, previous?.status === 'rejected');
+      if (error) {
+        // Don't leave an unused photo behind in storage.
+        if (form.image) await this.store.deleteProductImage(form.image);
+        return this.formError.set(error);
+      }
+      // The old photo was replaced: free its storage.
+      if (form.image && previous?.image && previous.image !== form.image) {
+        await this.store.deleteProductImage(previous.image);
+      }
+      this.cancelEdit();
+    } finally {
+      this.saving.set(false);
+    }
   }
 
   protected togglePause(product: Crop): void {
