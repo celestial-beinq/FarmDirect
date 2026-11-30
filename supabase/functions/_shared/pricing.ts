@@ -117,7 +117,11 @@ export function unitsFromOption(optionLabel: string | undefined, qty: number, un
 /* Delivery fees                                                             */
 /* ------------------------------------------------------------------------ */
 
-/** Naira charged per farm order, by how far the farm is from the buyer. */
+/**
+ * Default naira charged per farm order, by how far the farm is from the
+ * buyer. Each farm can set its own (farm_delivery_rates); these apply until
+ * it does.
+ */
 export const DELIVERY_FEES = {
   /** Farm and buyer in the same state. */
   sameState: 1500,
@@ -128,6 +132,30 @@ export const DELIVERY_FEES = {
 } as const;
 
 export type DeliveryBand = keyof typeof DELIVERY_FEES;
+
+/** A farm's delivery prices for each band, in naira. */
+export type DeliveryRates = Record<DeliveryBand, number>;
+
+/** Highest delivery price a farm may set. Must match the database check. */
+export const MAX_DELIVERY_FEE = 100000;
+
+/**
+ * A farm's delivery prices from its database row ({ same_state, same_zone,
+ * other_zone }), falling back to the defaults for anything missing or invalid.
+ */
+export function deliveryRates(
+  row: { same_state?: unknown; same_zone?: unknown; other_zone?: unknown } | null | undefined,
+): DeliveryRates {
+  const pick = (value: unknown, fallback: number) => {
+    const n = Number(value);
+    return Number.isInteger(n) && n >= 0 && n <= MAX_DELIVERY_FEE ? n : fallback;
+  };
+  return {
+    sameState: pick(row?.same_state, DELIVERY_FEES.sameState),
+    sameZone: pick(row?.same_zone, DELIVERY_FEES.sameZone),
+    otherZone: pick(row?.other_zone, DELIVERY_FEES.otherZone),
+  };
+}
 
 export const DELIVERY_BAND_LABEL: Record<DeliveryBand, string> = {
   sameState: 'Same state',
@@ -197,10 +225,14 @@ export interface DeliveryQuote {
 }
 
 /**
- * The delivery fee for one farm order. Unknown locations are charged the
- * highest band, so the buyer is never under-charged and surprised later.
+ * The delivery fee for one farm order, at the farm's own prices (or the
+ * defaults). Unknown locations use the farthest band.
  */
-export function deliveryFee(farmLocation: string | null | undefined, buyerLocation: string | null | undefined): DeliveryQuote {
+export function deliveryFee(
+  farmLocation: string | null | undefined,
+  buyerLocation: string | null | undefined,
+  rates: DeliveryRates = DELIVERY_FEES,
+): DeliveryQuote {
   const farmState = detectState(farmLocation);
   const buyerState = detectState(buyerLocation);
   let band: DeliveryBand = 'otherZone';
@@ -208,7 +240,7 @@ export function deliveryFee(farmLocation: string | null | undefined, buyerLocati
     if (farmState === buyerState) band = 'sameState';
     else if (ZONE_OF.get(farmState) === ZONE_OF.get(buyerState)) band = 'sameZone';
   }
-  return { fee: DELIVERY_FEES[band], band, farmState, buyerState };
+  return { fee: rates[band], band, farmState, buyerState };
 }
 
 /**
@@ -217,11 +249,6 @@ export function deliveryFee(farmLocation: string | null | undefined, buyerLocati
  */
 export function buyerLocation(addressState: string | null | undefined, address: string | null | undefined): string {
   return addressState?.trim() ? addressState : String(address ?? '');
-}
-
-/** The farm's location for delivery pricing: its KYC state when known, else its public location. */
-export function farmLocation(kycState: string | null | undefined, location: string | null | undefined): string {
-  return kycState?.trim() ? kycState : String(location ?? '');
 }
 
 /**

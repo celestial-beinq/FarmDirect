@@ -13,7 +13,7 @@ import {
   buyOptions,
   buyerLocation,
   deliveryFee,
-  farmLocation,
+  deliveryRates,
   needsDelivery,
   unitsFromOption,
 } from '../_shared/pricing.ts';
@@ -242,17 +242,14 @@ serve(async (req) => {
   for (const line of priced) byFarm.set(line.farmId, [...(byFarm.get(line.farmId) ?? []), line]);
 
   const farmIds = [...byFarm.keys()];
-  const { data: kycRows } = await admin
-    .from('farm_kyc')
-    .select('farm_id, address_parts')
+  // Each farm's own delivery prices (defaults when it hasn't set any).
+  const { data: rateRows } = await admin
+    .from('farm_delivery_rates')
+    .select('farm_id, same_state, same_zone, other_zone')
     .in('farm_id', farmIds);
-  // KYC stores { home, farm } address parts; the farm's own state is what counts.
-  const kycState = new Map(
-    (kycRows ?? []).map((k) => [
-      k.farm_id,
-      String((k.address_parts as { farm?: { state?: unknown } } | null)?.farm?.state ?? ''),
-    ]),
-  );
+  const ratesByFarm = new Map((rateRows ?? []).map((r) => [r.farm_id, r]));
+  // The farm's PUBLIC location, the same value the basket can see, so the
+  // basket's total always matches what is charged here.
   const farmLocationById = new Map(
     (products ?? []).map((p) => [p.farm_id, (p.farms as unknown as { location?: string } | null)?.location ?? '']),
   );
@@ -262,7 +259,11 @@ serve(async (req) => {
     const farmLines = byFarm.get(farmId)!;
     const subtotal = farmLines.reduce((sum, l) => sum + l.unitPrice * l.qty, 0);
     const fee = needsDelivery(farmLines.map((l) => l.kind))
-      ? deliveryFee(farmLocation(kycState.get(farmId), farmLocationById.get(farmId)), buyerAt).fee
+      ? deliveryFee(
+          farmLocationById.get(farmId),
+          buyerAt,
+          deliveryRates(ratesByFarm.get(farmId)),
+        ).fee
       : 0;
     return { farmId, farmLines, deliveryFee: fee, total: subtotal + fee };
   });
