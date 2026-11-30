@@ -1,6 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { buyOptions as serverOptions } from '../../supabase/functions/_shared/pricing';
+import {
+  DELIVERY_FEES,
+  buyOptions as serverOptions,
+  deliveryFee,
+  detectState,
+} from '../../supabase/functions/_shared/pricing';
 import { App } from './app';
 import { tone } from './core/accounts';
 import { CartItem, CartService } from './core/cart.service';
@@ -65,34 +70,43 @@ describe('App', () => {
     expect(cart.savings()).toBe(110);
   });
 
-  it('should show the same prices the checkout function charges with max 1% discount', () => {
+  it('should charge exactly units × price, with no automatic bulk discount', () => {
     // The site and the server share one pricing file; this guards against drift.
     expect(buyOptions({ price: 1200, unit: 'kg' })).toEqual(serverOptions(1200, 'kg'));
     expect(buyOptions({ price: 1200, unit: 'kg' }).map((o) => o.price)).toEqual([
-      6000, 12000, 30000, 17910, 53460,
-    ]);
-    expect(buyOptions({ price: 400, unit: 'bunch' }).map((o) => [o.label, o.price, o.originalPrice, o.discountPercent])).toEqual([
-      ['1 bunch', 400, 400, 0],
-      ['5 bunches', 1990, 2000, 0.5],
-      ['10 bunches', 3960, 4000, 1],
+      6000, 12000, 30000, 18000, 54000,
     ]);
     expect(
       buyOptions({ price: 1101, unit: 'derica' }).map((o) => [o.label, o.price, o.originalPrice, o.discountPercent]),
     ).toEqual([
       ['1 derica', 1101, 1101, 0],
-      ['5 dericas', 5478, 5505, 0.5],
-      ['10 dericas', 10900, 11010, 1],
+      ['5 dericas', 5505, 5505, 0],
+      ['10 dericas', 11010, 11010, 0],
     ]);
+  });
 
-    for (const unitPrice of [5, 50, 100, 400, 1101, 1200]) {
-      for (const option of buyOptions({ price: unitPrice, unit: 'derica' })) {
-        expect(option.discountPercent).toBeLessThanOrEqual(1);
-        expect((option.originalPrice - option.price) / option.originalPrice).toBeLessThanOrEqual(0.01);
-        if (option.discountPercent === 0) {
-          expect(option.price).toBe(option.originalPrice);
-        }
-      }
-    }
+  it('should apply only the farmer discount, and only until it ends', () => {
+    const future = new Date(Date.now() + 86_400_000).toISOString();
+    const past = new Date(Date.now() - 86_400_000).toISOString();
+    expect(buyOptions({ price: 1000, unit: 'bag', discountPercent: 10 }).map((o) => o.price)).toEqual([900, 4500, 9000]);
+    expect(buyOptions({ price: 1000, unit: 'bag', discountPercent: 10, discountEndsAt: future })[0].price).toBe(900);
+    expect(buyOptions({ price: 1000, unit: 'bag', discountPercent: 10, discountEndsAt: past })[0].price).toBe(1000);
+    // Over the 50% cap is ignored rather than trusted.
+    expect(buyOptions({ price: 1000, unit: 'bag', discountPercent: 90 })[0].price).toBe(1000);
+    // Website and server agree on discounted prices too.
+    expect(buyOptions({ price: 1101, unit: 'derica', discountPercent: 15 })).toEqual(serverOptions(1101, 'derica', 15));
+  });
+
+  it('should charge delivery by distance zone, and the top band when unsure', () => {
+    expect(detectState('Abeokuta, Ogun State')).toBe('Ogun');
+    expect(detectState('12 Lagos Street, Ikeja, Lagos')).toBe('Lagos');
+    expect(detectState('sjsbjsb, dhhd, Isoko South LGA, Delta State, gugu, Etim Ekpo LGA, Akwa Ibom State')).toBe('Akwa Ibom');
+    expect(detectState('Garki, Abuja')).toBe('FCT');
+    expect(detectState('Nigeria')).toBe('');
+    expect(deliveryFee('Abeokuta, Ogun State', 'Ogun').fee).toBe(DELIVERY_FEES.sameState);
+    expect(deliveryFee('Abeokuta, Ogun State', 'Ikeja, Lagos').fee).toBe(DELIVERY_FEES.sameZone);
+    expect(deliveryFee('Kano, Kano State', 'Lagos').fee).toBe(DELIVERY_FEES.otherZone);
+    expect(deliveryFee('Lagos', '').fee).toBe(DELIVERY_FEES.otherZone);
   });
 
   it('should build photo URLs, unit labels, and status colours', () => {

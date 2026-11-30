@@ -131,6 +131,36 @@
                   (input)="setField('quantity', $any($event.target).value)"
                 />
               </label>
+              <label>
+                Discount (%)
+                <input
+                  type="number"
+                  min="0"
+                  [max]="maxDiscount"
+                  step="1"
+                  placeholder="0 = no discount"
+                  [value]="form().discountPercent || ''"
+                  (input)="setField('discountPercent', $any($event.target).value)"
+                />
+                <small class="muted">
+                  @if ((form().discountPercent ?? 0) > 0 && form().price > 0) {
+                    Buyers pay {{ discountedPrice() | naira }} per {{ form().unit }} instead of {{ form().price | naira }}.
+                  } @else {
+                    Optional, 1–{{ maxDiscount }}% off every pack size.
+                  }
+                </small>
+              </label>
+              <label>
+                Discount ends on
+                <input
+                  type="date"
+                  [min]="todayWat()"
+                  [value]="form().discountEndsOn || ''"
+                  [disabled]="!(form().discountPercent ?? 0)"
+                  (input)="setField('discountEndsOn', $any($event.target).value)"
+                />
+                <small class="muted">Optional. Leave empty to keep it until you remove it.</small>
+              </label>
               <div class="wide produce-photo">
                 <span class="produce-photo__label">Produce photo</span>
                 <div class="produce-photo__row">
@@ -261,7 +291,14 @@
                       <td>
                         {{ product.name }} <small>{{ product.category }}</small>
                       </td>
-                      <td>{{ product.price | naira }} / {{ product.unit }}</td>
+                      <td>
+                        {{ product.price | naira }} / {{ product.unit }}
+                        @if (cropDiscount(product) > 0) {
+                          <span class="badge-status badge-status--good" style="margin-left: 6px;">
+                            {{ cropDiscount(product) }}% off
+                          </span>
+                        }
+                      </td>
                       <td>
                         @if (product.quantity <= 0) {
                           <span class="badge-status badge-status--bad" title="Out of stock - marked not available to customers">

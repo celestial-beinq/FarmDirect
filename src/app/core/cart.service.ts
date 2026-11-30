@@ -18,9 +18,9 @@ export interface CartItem {
    * contribution, which the server validates against the pool).
    */
   unitPrice: number;
-  /** Undiscounted price per pack when a bulk discount applies. */
+  /** Price per pack before the farmer's discount, when one applied at the time. */
   originalUnitPrice?: number;
-  /** Applied bulk discount percentage (0–1%). */
+  /** The farmer's discount percentage when the item was added (display only). */
   discountPercent?: number;
   qty: number;
   /** Whole animals and pool shares are one-off — no quantity stepper. */

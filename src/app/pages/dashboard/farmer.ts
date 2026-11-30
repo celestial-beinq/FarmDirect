@@ -698,6 +698,17 @@ export class FarmerDashboard {
   }
 
   /* ---- Produce photo (shrunk in the browser, uploaded on save) ---- */
+  /* ---- Farmer discount ---- */
+  protected readonly maxDiscount = MAX_FARMER_DISCOUNT;
+  protected readonly todayWat = todayWat;
+  /** The listing's active discount right now (0 if none or ended), for badges in the list. */
+  protected readonly cropDiscount = cropDiscount;
+  /** Price per unit after the discount being typed, for the live preview in the form. */
+  protected readonly discountedPrice = computed(() => {
+    const f = this.form();
+    return applyDiscount(f.price || 0, f.discountPercent ?? 0);
+  });
+
   protected readonly maxPhotoKb = Math.round(MAX_UPLOAD_BYTES / 1024);
   /** The new, already-shrunk photo waiting to be uploaded when the form is saved. */
   private readonly photoBlob = signal<Blob | null>(null);
