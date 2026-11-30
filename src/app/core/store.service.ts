@@ -629,10 +629,15 @@ export class StoreService {
   }
 
   deleteProduct(id: string) {
+    const image = this.crops().find((c) => c.id === id)?.image;
     this.crops.update((list) => list.filter((c) => c.id !== id));
     const client = this.supabase.client;
     if (!client || !isUuid(id)) return Promise.resolve(null);
-    return this.change((c) => c.from('products').delete().eq('id', id));
+    return this.change((c) => c.from('products').delete().eq('id', id)).then(async (err) => {
+      // Free the listing's uploaded photo (built-in photos are left alone).
+      if (!err) await this.deleteProductImage(image);
+      return err;
+    });
   }
 
   async setFarmerStatus(id: string, status: FarmerStatus, rawNotes?: string): Promise<string | null> {
