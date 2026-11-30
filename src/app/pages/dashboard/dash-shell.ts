@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
+import { Component, DestroyRef, HostListener, computed, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AppNotification } from '../../core/accounts';
 import { AuthService } from '../../core/auth.service';
@@ -147,15 +147,25 @@ export interface DashTab {
               <div class="dash__notif-panel" role="dialog" aria-label="Notifications">
                 <div class="dash__notif-head">
                   <strong>Notifications</strong>
-                  @if (unreadCount() > 0) {
+                  <div class="dash__notif-actions">
+                    @if (unreadCount() > 0) {
+                      <button
+                        type="button"
+                        class="dash__notif-clear"
+                        (click)="store.markAllNotificationsRead()"
+                      >
+                        Mark all read
+                      </button>
+                    }
                     <button
                       type="button"
-                      class="dash__notif-clear"
-                      (click)="store.markAllNotificationsRead()"
+                      class="dash__notif-close"
+                      aria-label="Close notifications"
+                      (click)="closeNotifications()"
                     >
-                      Mark all read
+                      <app-icon name="close" [size]="16" />
                     </button>
-                  }
+                  </div>
                 </div>
 
                 @if (store.notifications().length > 0) {
@@ -236,6 +246,16 @@ export class DashShell {
 
   protected toggleNotifications(): void {
     this.notificationsOpen.update((open) => !open);
+  }
+
+  protected closeNotifications(): void {
+    this.notificationsOpen.set(false);
+  }
+
+  /** Escape closes the alerts panel too. */
+  @HostListener('document:keydown.escape')
+  protected onEscape(): void {
+    this.closeNotifications();
   }
 
   protected async openNotification(item: AppNotification): Promise<void> {

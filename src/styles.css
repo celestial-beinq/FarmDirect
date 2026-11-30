@@ -597,6 +597,28 @@ select:focus-visible,
   color: #059669;
 }
 
+.dash__notif-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dash__notif-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  color: #64748b;
+}
+
+.dash__notif-close:hover,
+.dash__notif-close:focus-visible {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
 .dash__notif-list {
   list-style: none;
   margin: 0;
