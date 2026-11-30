@@ -1513,9 +1513,6 @@
               <button type="submit" class="btn btn--primary" [disabled]="kycSaving()">
                 {{ kycSaving() ? 'Submitting…' : 'Submit for verification' }}
               </button>
-              @if (kycSuccess()) {
-                <span class="form__saved" role="status">Submitted. An admin will review it.</span>
-              }
             </div>
           </form>
         </div>
@@ -1545,11 +1542,13 @@
             /></label>
             <div class="form__foot">
               <button type="submit" class="btn btn--primary">Save Changes</button>
-              @if (saved()) {
-                <span class="form__saved" role="status">Saved</span>
-              }
             </div>
           </form>
+          <app-success-toast
+            [pulse]="profilePulse()"
+            message="Farm profile saved"
+            detail="Buyers see your updated details."
+          />
         </div>
       }
 

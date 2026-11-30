@@ -644,6 +644,8 @@ export class FarmerDashboard {
   protected readonly form = signal<ProductForm>(EMPTY_FORM);
   protected readonly formError = signal('');
   protected readonly saved = signal(false);
+  /** Bumped on every successful Farm Profile save to play the animated "saved" toast. */
+  protected readonly profilePulse = signal(0);
 
   constructor() {
     // Load reviews for my products whenever the product list changes.
@@ -975,5 +977,6 @@ export class FarmerDashboard {
     if (!me || cleanName.length < 2) return;
     const error = await this.store.updateFarm(me.id, cleanName, cleanLocation);
     this.saved.set(!error);
+    if (!error) this.profilePulse.update((n) => n + 1);
   }
 }
