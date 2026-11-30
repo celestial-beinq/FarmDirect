@@ -78,6 +78,11 @@ export class CropDetail {
   });
 
   protected readonly total = computed(() => (this.chosen()?.price ?? 0) * this.units());
+  protected readonly originalTotal = computed(
+    () => (this.chosen()?.originalPrice ?? this.chosen()?.price ?? 0) * this.units(),
+  );
+  protected readonly discountPercent = computed(() => this.chosen()?.discountPercent ?? 0);
+  protected readonly savings = computed(() => Math.max(0, this.originalTotal() - this.total()));
   protected readonly storageTip = computed(() => {
     const crop = this.crop();
     return crop ? STORAGE_TIPS[crop.category] : '';
@@ -103,6 +108,8 @@ export class CropDetail {
       detail: option.label,
       image: crop.image,
       unitPrice: option.price,
+      originalUnitPrice: option.originalPrice,
+      discountPercent: option.discountPercent,
       qty,
       link: `/crops/${crop.id}`,
     });

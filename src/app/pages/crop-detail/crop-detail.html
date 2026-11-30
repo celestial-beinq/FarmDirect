@@ -72,7 +72,10 @@
                     [disabled]="isOutOfStock()"
                     (click)="chosenLabel.set(option.label)"
                   >
-                    {{ option.label }}
+                    <span>{{ option.label }}</span>
+                    @if (option.discountPercent > 0) {
+                      <span class="pill__discount">-{{ option.discountPercent }}%</span>
+                    }
                   </button>
                 }
               </div>
@@ -103,7 +106,13 @@
             </button>
           </div>
           @if (!isOutOfStock()) {
-            <span class="muted">× {{ chosen().label }} at {{ chosen().price | naira }}</span>
+            <span class="units__meta muted">
+              × {{ chosen().label }} at <strong>{{ chosen().price | naira }}</strong>
+              @if (discountPercent() > 0) {
+                <del class="price-original">{{ chosen().originalPrice | naira }}</del>
+                <span class="discount-badge">{{ discountPercent() }}% discount applied</span>
+              }
+            </span>
           } @else {
             <span class="muted">Sold out</span>
           }
@@ -119,8 +128,20 @@
           </button>
         } @else {
           <div class="total">
-            <span>Estimated Total</span>
-            <strong class="price">{{ total() | naira }}</strong>
+            <div class="total__label">
+              <span>Estimated Total</span>
+              @if (savings() > 0) {
+                <span class="discount-note">
+                  Original {{ originalTotal() | naira }} · {{ discountPercent() }}% discount applied (save {{ savings() | naira }})
+                </span>
+              }
+            </div>
+            <div class="total__values">
+              @if (savings() > 0) {
+                <del class="price-original price-original--lg">{{ originalTotal() | naira }}</del>
+              }
+              <strong class="price">{{ total() | naira }}</strong>
+            </div>
           </div>
           <button type="button" class="btn btn--primary btn--block cta" (click)="addToBasket()">
             <app-icon name="basket" [size]="20" /> Add to Basket
