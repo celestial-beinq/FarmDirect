@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, HostListener, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   AddressParts,
@@ -264,8 +264,20 @@ export class FarmerDashboard {
     this.orderPageWanted.set(p);
   }
 
-  protected toggleOrderExpand(orderId: string): void {
-    this.expandedOrderId.set(this.expandedOrderId() === orderId ? null : orderId);
+  /** The order shown in the details pop-up, if any. */
+  protected readonly selectedOrder = computed(() => {
+    const id = this.expandedOrderId();
+    return id ? (this.orders().find((o) => o.id === id) ?? null) : null;
+  });
+
+  protected closeOrderDetails(): void {
+    this.expandedOrderId.set(null);
+  }
+
+  /** Escape closes the order details pop-up. */
+  @HostListener('document:keydown.escape')
+  protected onEscape(): void {
+    this.closeOrderDetails();
   }
 
   protected resetOrderFilters(): void {
