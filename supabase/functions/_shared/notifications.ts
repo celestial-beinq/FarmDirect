@@ -156,12 +156,19 @@ function firstEnv(...names: string[]): string {
   return '';
 }
 
-async function sendEmail(payload: {
+interface SendResult {
+  ok: boolean;
+  error?: string;
+}
+
+interface EmailPayload {
   to: EmailRecipient[];
   subject: string;
   html: string;
   text: string;
-}): Promise<boolean> {
+}
+
+async function sendEmail(payload: EmailPayload): Promise<SendResult> {
   const apiKey = firstEnv('BREVO_API_KEY', 'BREVO_KEY', 'SENDINBLUE_API_KEY');
   const rawFrom = firstEnv('EMAIL_FROM', 'BREVO_SENDER_EMAIL', 'SENDER_EMAIL', 'MAIL_FROM', 'FROM_EMAIL');
   const sender = parseSender(rawFrom);
@@ -175,22 +182,20 @@ async function sendEmail(payload: {
     recipients.push(r.name?.trim() ? { email, name: r.name.trim().slice(0, 120) } : { email });
   }
 
-  if (recipients.length === 0) return false;
+  if (recipients.length === 0) return { ok: false, error: 'No valid recipient email address.' };
   if (!apiKey || !sender) {
     const missing = [
       !apiKey ? 'BREVO_API_KEY' : '',
       !sender ? (rawFrom ? 'valid EMAIL_FROM' : 'EMAIL_FROM') : '',
     ].filter(Boolean);
-    console.warn(
-      `[notifications] Brevo email skipped for "${payload.subject}" (missing/invalid ${missing.join(' and ')} via \`supabase secrets set\`).`,
-    );
-    return false;
+    const error = `Missing/invalid ${missing.join(' and ')} Edge Function secret (set with "supabase secrets set").`;
+    console.warn(`[notifications] Brevo email skipped for "${payload.subject}": ${error}`);
+    return { ok: false, error };
   }
   if (apiKey.startsWith('xsmtpsib-')) {
-    console.error(
-      `[notifications] BREVO_API_KEY starts with "xsmtpsib-" (an SMTP key). Use a Brevo v3 API key starting with "xkeysib-".`,
-    );
-    return false;
+    const error = 'BREVO_API_KEY starts with "xsmtpsib-" (an SMTP key). Use a Brevo v3 API key starting with "xkeysib-".';
+    console.error(`[notifications] ${error}`);
+    return { ok: false, error };
   }
 
   try {
@@ -218,13 +223,14 @@ async function sendEmail(payload: {
           : response.status === 400
             ? ' (Ensure EMAIL_FROM is a verified sender/domain in Brevo -> Senders & IP.)'
             : '';
-      console.error(`[notifications] Brevo API failed (${response.status}): ${errText.slice(0, 400)}${hint}`);
-      return false;
+      const error = `Brevo API ${response.status}: ${errText.slice(0, 400)}${hint}`;
+      console.error(`[notifications] ${error}`);
+      return { ok: false, error };
     }
-    return true;
+    return { ok: true };
   } catch (err) {
     console.error(`[notifications] Brevo network error for "${payload.subject}":`, err);
-    return false;
+    return { ok: false, error: `Network error: ${String(err).slice(0, 300)}` };
   }
 }
 
@@ -250,7 +256,7 @@ async function fetchProfiles(
     console.error('[notifications] Failed to load profiles:', error.message);
     return [];
   }
-  return (data ?? []) as ProfileRow[];
+  return (data ?? []) as unknown as ProfileRow[];
 }
 
 async function resolveUserEmail(admin: SupabaseClient, userId: string, profileEmail?: string): Promise<string> {
@@ -268,32 +274,96 @@ function wantsNotification(profile: ProfileRow | undefined, topic: string, defau
   return typeof value === 'boolean' ? value : defaultOn;
 }
 
+
+/** Emails are only (re)tried for payments confirmed within this window. */
+const EMAIL_RETRY_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
+
+/**
+ * Claims, sends and records ONE recipient's email in public.purchase_email_log.
+ * The claim is atomic, so verify-payment and paystack-webhook racing each other
+ * never double-send, and failed sends are retried on the next call (max 5).
+ */
+async function deliverEmail(
+  admin: SupabaseClient,
+  paymentId: string,
+  recipientKey: string,
+  payload: EmailPayload,
+): Promise<string> {
+  const email = payload.to[0]?.email ?? '';
+  const { data: claimed, error: claimError } = await admin.rpc('claim_purchase_email', {
+    p_payment_id: paymentId,
+    p_key: recipientKey,
+    p_email: email,
+  });
+
+  if (claimError) {
+    console.error(
+      `[notifications] Could not claim email ${recipientKey}: ${claimError.message} ` +
+        '(Run supabase/migrations/20261130120000_purchase_email_log.sql on your database.) Sending without the log.',
+    );
+    // Without the log table we cannot dedupe, but never drop the email silently.
+    const result = await sendEmail(payload);
+    return `${recipientKey}=${result.ok ? 'sent' : 'failed'}`;
+  }
+  if (!claimed) return `${recipientKey}=already-handled`;
+
+  const result = await sendEmail(payload);
+  const { error: logError } = await admin
+    .from('purchase_email_log')
+    .update({
+      status: result.ok ? 'sent' : 'failed',
+      error: (result.error ?? '').slice(0, 1000),
+      updated_at: new Date().toISOString(),
+    })
+    .eq('payment_id', paymentId)
+    .eq('recipient_key', recipientKey);
+  if (logError) console.error(`[notifications] Could not record email ${recipientKey}:`, logError.message);
+  return `${recipientKey}=${result.ok ? 'sent' : 'failed'}`;
+}
+
+/** Records why a recipient was not emailed so it is visible in purchase_email_log. */
+async function recordSkip(
+  admin: SupabaseClient,
+  paymentId: string,
+  recipientKey: string,
+  email: string,
+  reason: string,
+): Promise<string> {
+  console.warn(`[notifications] Skipping ${recipientKey}: ${reason}`);
+  const { error } = await admin.from('purchase_email_log').upsert(
+    {
+      payment_id: paymentId,
+      recipient_key: recipientKey,
+      email: email.slice(0, 320),
+      status: 'skipped',
+      error: reason.slice(0, 1000),
+    },
+    { onConflict: 'payment_id,recipient_key', ignoreDuplicates: true },
+  );
+  if (error) console.error(`[notifications] Could not record skip for ${recipientKey}:`, error.message);
+  return `${recipientKey}=skipped`;
+}
+
 /**
  * Sends purchase confirmation email to the buyer, new-order alert emails to
- * each affected farmer, new-sale alert emails to active admins, and writes
- * in-app notification records.
+ * each affected farmer, new-sale alert emails to admins, and writes in-app
+ * notification records.
  *
- * Uses `payments.notified_at IS NULL` as an atomic idempotency claim so a
- * payment confirmed by both `verify-payment` and `paystack-webhook` only ever
- * triggers one set of notifications.
+ * - In-app notifications are written once, guarded by `payments.notified_at`.
+ * - Each email is tracked per recipient in `public.purchase_email_log`, so a
+ *   failure for one recipient never blocks the others, and failed sends are
+ *   retried on the next verify-payment / webhook call for that payment.
  */
 export async function notifyPaidPurchase(admin: SupabaseClient, reference: string): Promise<void> {
   try {
-    // Atomic claim: only the first caller to flip notified_at from NULL proceeds.
-    const { data: payment, error: claimError } = await admin
+    const { data: payment, error: paymentError } = await admin
       .from('payments')
-      .update({ notified_at: new Date().toISOString() })
+      .select('id, customer_id, reference, amount, paid_at')
       .eq('reference', reference)
       .eq('status', 'success')
-      .is('notified_at', null)
-      .select('id, customer_id, reference, amount, paid_at')
       .maybeSingle();
-
-    if (claimError) {
-      const hint = /notified_at|column/i.test(claimError.message)
-        ? ' (Run supabase/migrations/20261128150000_purchase_notifications.sql on your database.)'
-        : '';
-      console.error('[notifications] Failed to claim payment notification lock:', claimError.message + hint);
+    if (paymentError) {
+      console.error('[notifications] Failed to load payment:', paymentError.message);
       return;
     }
     if (!payment) return;
@@ -302,10 +372,8 @@ export async function notifyPaidPurchase(admin: SupabaseClient, reference: strin
       .from('orders')
       .select('id, code, customer_id, customer_name, farm_id, total, address, created_at, order_items(title, detail, unit_price, qty)')
       .eq('payment_id', payment.id);
-
     if (ordersError || !ordersData?.length) {
       console.error('[notifications] Could not load orders for payment', payment.id, ordersError?.message);
-      await admin.from('payments').update({ notified_at: null }).eq('id', payment.id);
       return;
     }
     const orders = ordersData as unknown as OrderRow[];
@@ -334,74 +402,84 @@ export async function notifyPaidPurchase(admin: SupabaseClient, reference: strin
     const allItems = orders.flatMap((o) => o.order_items ?? []);
     const totalItemCount = allItems.reduce((sum, i) => sum + i.qty, 0);
     const deliveryAddress = orders[0].address || 'Not provided';
-
-    // 1. Store in-app notifications for buyer, farmers, and active admins.
-    const inAppRows: Array<{
-      user_id: string;
-      kind: 'order_confirmation' | 'new_order' | 'new_sale';
-      title: string;
-      body: string;
-      link: string;
-    }> = [];
-
-    const confirmationTitle = `Order confirmed (${orderCodes})`;
-    inAppRows.push({
-      user_id: payment.customer_id,
-      kind: 'order_confirmation',
-      title: confirmationTitle,
-      body: `Payment of ${formatNaira(payment.amount)} received for ${totalItemCount} item(s).`,
-      link: '/account?tab=orders',
-    });
-
-    for (const order of orders) {
-      const farm = farmById.get(order.farm_id);
-      if (farm?.owner_id) {
-        const summary = (order.order_items ?? []).map((i) => `${i.title} ×${i.qty}`).join(', ');
-        inAppRows.push({
-          user_id: farm.owner_id,
-          kind: 'new_order',
-          title: `New paid order ${order.code} (${formatNaira(order.total)})`,
-          body: `${buyerName} ordered ${summary || 'produce'}.`,
-          link: '/farmer?tab=orders',
-        });
-      }
-    }
-
     const farmNames = [...new Set(orders.map((o) => farmById.get(o.farm_id)?.name ?? 'Farm'))].join(', ');
-    for (const adm of adminProfiles) {
+
+    // ------------------------------------------------------------------
+    // 1. In-app notifications (once per payment, atomic claim on notified_at)
+    // ------------------------------------------------------------------
+    const { data: inAppClaim, error: claimError } = await admin
+      .from('payments')
+      .update({ notified_at: new Date().toISOString() })
+      .eq('id', payment.id)
+      .is('notified_at', null)
+      .select('id')
+      .maybeSingle();
+
+    if (claimError) {
+      const hint = /notified_at|column/i.test(claimError.message)
+        ? ' (Run supabase/migrations/20261128150000_purchase_notifications.sql on your database.)'
+        : '';
+      console.error('[notifications] Failed to claim in-app notification lock:', claimError.message + hint);
+    } else if (inAppClaim) {
+      const inAppRows: Array<{
+        user_id: string;
+        kind: 'order_confirmation' | 'new_order' | 'new_sale';
+        title: string;
+        body: string;
+        link: string;
+      }> = [];
+
       inAppRows.push({
-        user_id: adm.id,
-        kind: 'new_sale',
-        title: `New sale: ${formatNaira(payment.amount)} (${orderCodes})`,
-        body: `${buyerName} paid for ${totalItemCount} item(s) from ${farmNames}.`,
-        link: '/admin?tab=orders',
+        user_id: payment.customer_id,
+        kind: 'order_confirmation',
+        title: `Order confirmed (${orderCodes})`.slice(0, 160),
+        body: `Payment of ${formatNaira(payment.amount)} received for ${totalItemCount} item(s).`,
+        link: '/account?tab=orders',
       });
-    }
 
-    if (inAppRows.length > 0) {
-      const { data: existingNotif } = await admin
-        .from('notifications')
-        .select('id')
-        .eq('user_id', payment.customer_id)
-        .eq('kind', 'order_confirmation')
-        .eq('title', confirmationTitle)
-        .limit(1)
-        .maybeSingle();
-
-      if (!existingNotif) {
-        const { error: notifError } = await admin.from('notifications').insert(inAppRows);
-        if (notifError) {
-          console.error('[notifications] Failed to save in-app notifications:', notifError.message);
+      for (const order of orders) {
+        const farm = farmById.get(order.farm_id);
+        if (farm?.owner_id) {
+          const summary = (order.order_items ?? []).map((i) => `${i.title} ×${i.qty}`).join(', ');
+          inAppRows.push({
+            user_id: farm.owner_id,
+            kind: 'new_order',
+            title: `New paid order ${order.code} (${formatNaira(order.total)})`.slice(0, 160),
+            body: `${buyerName} ordered ${summary || 'produce'}.`.slice(0, 500),
+            link: '/farmer?tab=orders',
+          });
         }
       }
+
+      for (const adm of adminProfiles) {
+        inAppRows.push({
+          user_id: adm.id,
+          kind: 'new_sale',
+          title: `New sale: ${formatNaira(payment.amount)} (${orderCodes})`.slice(0, 160),
+          body: `${buyerName} paid for ${totalItemCount} item(s) from ${farmNames}.`.slice(0, 500),
+          link: '/admin?tab=orders',
+        });
+      }
+
+      const { error: notifError } = await admin.from('notifications').insert(inAppRows);
+      if (notifError) {
+        console.error('[notifications] Failed to save in-app notifications:', notifError.message);
+      }
     }
 
-    // 2. Dispatch transactional emails in parallel.
-    const emailTasks: Promise<boolean>[] = [];
+    // ------------------------------------------------------------------
+    // 2. Emails: one tracked delivery per recipient
+    // ------------------------------------------------------------------
+    const paidAtMs = Date.parse(payment.paid_at ?? '');
+    if (Number.isFinite(paidAtMs) && Date.now() - paidAtMs > EMAIL_RETRY_WINDOW_MS) {
+      return; // Old purchase (e.g. receipt page reopened weeks later): don't email now.
+    }
 
-    // 2a. Buyer confirmation receipt email
+    const tasks: Promise<string>[] = [];
+
+    // 2a. Buyer confirmation receipt
     if (!buyerEmail) {
-      console.warn(`[notifications] Skipping buyer email for ${reference}: no email found for user ${payment.customer_id}.`);
+      tasks.push(recordSkip(admin, payment.id, 'buyer', '', `No email found for customer ${payment.customer_id}.`));
     } else {
       const buyerDetails = `
         <div style="background:#f8faf6;border:1px solid #e2e8e0;border-radius:8px;padding:14px;margin-bottom:16px;font-size:13px;line-height:1.6;">
@@ -428,8 +506,8 @@ export async function notifyPaidPurchase(admin: SupabaseClient, reference: strin
         .filter(Boolean)
         .join('\n');
 
-      emailTasks.push(
-        sendEmail({
+      tasks.push(
+        deliverEmail(admin, payment.id, 'buyer', {
           to: [{ email: buyerEmail, name: buyerName }],
           subject: `Order confirmed — ${orderCodes} · FarmDirect`,
           html: renderEmailShell(
@@ -443,20 +521,35 @@ export async function notifyPaidPurchase(admin: SupabaseClient, reference: strin
       );
     }
 
-    // 2b. Farmer new-order email(s)
+    // 2b. Farmer new-order email, one per order
     for (const order of orders) {
+      const key = `farmer:${order.id}`;
       const farm = farmById.get(order.farm_id);
       if (!farm?.owner_id) {
-        console.info(`[notifications] Skipping farmer email for ${order.code}: farm ${order.farm_id} has no owner_id (sample farm).`);
+        tasks.push(
+          recordSkip(
+            admin,
+            payment.id,
+            key,
+            '',
+            `Farm "${farm?.name ?? order.farm_id}" has no owner account (sample/seed farm), so there is no farmer to email.`,
+          ),
+        );
         continue;
       }
       const owner = profileById.get(farm.owner_id);
-      if (owner && owner.status !== 'active') continue;
-      if (!wantsNotification(owner, 'newOrders', true)) continue;
+      if (owner && owner.status !== 'active') {
+        tasks.push(recordSkip(admin, payment.id, key, owner.email ?? '', 'Farmer account is suspended.'));
+        continue;
+      }
+      if (!wantsNotification(owner, 'newOrders', true)) {
+        tasks.push(recordSkip(admin, payment.id, key, owner?.email ?? '', 'Farmer turned off "new orders" notifications.'));
+        continue;
+      }
 
       const farmerEmail = await resolveUserEmail(admin, farm.owner_id, owner?.email);
       if (!farmerEmail) {
-        console.warn(`[notifications] Skipping farmer email for ${order.code}: no email found for owner ${farm.owner_id}.`);
+        tasks.push(recordSkip(admin, payment.id, key, '', `No email found for farm owner ${farm.owner_id}.`));
         continue;
       }
 
@@ -487,8 +580,8 @@ export async function notifyPaidPurchase(admin: SupabaseClient, reference: strin
         .filter(Boolean)
         .join('\n');
 
-      emailTasks.push(
-        sendEmail({
+      tasks.push(
+        deliverEmail(admin, payment.id, key, {
           to: [{ email: farmerEmail, name: owner?.full_name || farm.name }],
           subject: `New paid order ${order.code} (${formatNaira(order.total)}) · FarmDirect`,
           html: renderEmailShell(
@@ -502,26 +595,31 @@ export async function notifyPaidPurchase(admin: SupabaseClient, reference: strin
       );
     }
 
-    // 2c. Admin new-sale email(s)
+    // 2c. Admin new-sale email, one per admin inbox
     const extraAdminEmails = firstEnv('ADMIN_NOTIFICATION_EMAILS', 'ADMIN_EMAILS', 'ADMIN_EMAIL')
       .split(',')
-      .map((e) => e.trim())
+      .map((e) => stripOuterQuotes(e).toLowerCase())
       .filter((e) => EMAIL_PATTERN.test(e));
-    const resolvedAdminEmails = await Promise.all(
-      adminProfiles
-        .filter((a) => wantsNotification(a, 'newSales', true))
-        .map((a) => resolveUserEmail(admin, a.id, a.email)),
-    );
-    const adminEmails = [
-      ...new Set([
-        ...resolvedAdminEmails.filter((e) => EMAIL_PATTERN.test(e)),
-        ...extraAdminEmails,
-      ]),
-    ];
+    const adminEmails = new Set<string>(extraAdminEmails);
+    for (const adm of adminProfiles) {
+      const email = (await resolveUserEmail(admin, adm.id, adm.email)).toLowerCase();
+      if (!EMAIL_PATTERN.test(email) || adminEmails.has(email)) continue;
+      if (!wantsNotification(adm, 'newSales', true)) {
+        tasks.push(recordSkip(admin, payment.id, `admin:${email}`, email, 'Admin turned off "new sales" notifications.'));
+        continue;
+      }
+      adminEmails.add(email);
+    }
 
-    if (adminEmails.length === 0) {
-      console.warn(
-        `[notifications] Skipping admin email for ${reference}: no active admin profiles (role='admin', status='active') and no ADMIN_NOTIFICATION_EMAILS set.`,
+    if (adminEmails.size === 0) {
+      tasks.push(
+        recordSkip(
+          admin,
+          payment.id,
+          'admin',
+          '',
+          'No admin to email: no active profile with role admin, and the ADMIN_NOTIFICATION_EMAILS secret is not set.',
+        ),
       );
     } else {
       const breakdownRows = orders
@@ -554,29 +652,28 @@ export async function notifyPaidPurchase(admin: SupabaseClient, reference: strin
       ]
         .filter(Boolean)
         .join('\n');
-
-      emailTasks.push(
-        sendEmail({
-          to: adminEmails.map((email) => ({ email })),
-          subject: `New sale: ${formatNaira(payment.amount)} (${orderCodes}) · FarmDirect`,
-          html: renderEmailShell(
-            `New marketplace sale: ${formatNaira(payment.amount)}`,
-            `A customer payment was just confirmed by Paystack.`,
-            adminDetails,
-            { label: 'View sale in Admin Dashboard', url: appUrl('/admin?tab=orders') },
-          ),
-          text: adminText,
-        }),
+      const adminHtml = renderEmailShell(
+        `New marketplace sale: ${formatNaira(payment.amount)}`,
+        'A customer payment was just confirmed by Paystack.',
+        adminDetails,
+        { label: 'View sale in Admin Dashboard', url: appUrl('/admin?tab=orders') },
       );
+
+      for (const email of adminEmails) {
+        tasks.push(
+          deliverEmail(admin, payment.id, `admin:${email}`, {
+            to: [{ email }],
+            subject: `New sale: ${formatNaira(payment.amount)} (${orderCodes}) · FarmDirect`,
+            html: adminHtml,
+            text: adminText,
+          }),
+        );
+      }
     }
 
-    const results = await Promise.all(emailTasks);
-    if (results.length > 0 && results.every((ok) => !ok)) {
-      console.warn(
-        `[notifications] All ${results.length} email send(s) failed or were skipped for ${reference}; clearing notified_at so a retry can re-attempt.`,
-      );
-      await admin.from('payments').update({ notified_at: null }).eq('id', payment.id);
-    }
+    const results = await Promise.allSettled(tasks);
+    const summary = results.map((r) => (r.status === 'fulfilled' ? r.value : `error(${String(r.reason)})`));
+    console.info(`[notifications] Purchase ${reference}: ${summary.join(', ') || 'nothing to send'}`);
   } catch (error) {
     console.error('[notifications] Unexpected error notifying purchase:', error);
   }

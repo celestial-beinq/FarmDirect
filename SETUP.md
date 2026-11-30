@@ -70,6 +70,21 @@ supabase functions deploy verify-payment
 supabase functions deploy paystack-webhook
 ```
 
+**Purchase emails (buyer, farmer, admin).** Every recipient of every paid
+purchase gets a row in `public.purchase_email_log` with `status` =
+`sent`, `failed` (retried automatically, up to 5 times) or `skipped`, plus the
+reason in `error`. If an email doesn't arrive, run this in the SQL Editor:
+
+```sql
+select created_at, recipient_key, email, status, attempts, error
+from public.purchase_email_log order by created_at desc limit 50;
+```
+
+Common causes: `EMAIL_FROM` is not a verified sender in Brevo (status 400),
+the Brevo key is an SMTP key (`xsmtpsib-`) instead of an API key (`xkeysib-`),
+Brevo IP blocking is on (status 401), or the product belongs to a seed farm
+that has no farmer account (`skipped`).
+
 When the site goes live, set `SITE_URL` and `ALLOWED_ORIGINS` to your real
 address (for example `https://farmdirect.ng`) and switch to your `sk_live_`
 key. `ALLOWED_ORIGINS` can hold several addresses separated by commas.
