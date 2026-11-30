@@ -381,6 +381,47 @@ export class CustomerDashboard {
     return order.items.map((i) => `${i.title} (${i.qty}×)`).join(', ');
   }
 
+  /**
+   * For each paid order, how many times (so far) the customer has bought the
+   * produce in it: orderId → { n, title } for the item bought most often.
+   * Unpaid and cancelled orders don't count as a purchase.
+   */
+  private readonly repeatByOrder = computed(() => {
+    const paid = this.orders()
+      .filter((o) => o.status !== 'Awaiting payment' && o.status !== 'Cancelled')
+      .sort((a, b) => a.date.localeCompare(b.date));
+    const seen = new Map<string, number>();
+    const result = new Map<string, { n: number; title: string }>();
+    for (const order of paid) {
+      let best: { n: number; title: string } | null = null;
+      for (const item of order.items) {
+        const key = item.productId ?? item.poolId ?? item.title.toLowerCase();
+        const n = (seen.get(key) ?? 0) + 1;
+        seen.set(key, n);
+        if (!best || n > best.n) best = { n, title: item.title };
+      }
+      if (best && best.n > 1) result.set(order.id, best);
+    }
+    return result;
+  });
+
+  /** "2nd", "3rd", "11th"… */
+  private ordinal(n: number): string {
+    const tens = n % 100;
+    if (tens >= 11 && tens <= 13) return `${n}th`;
+    return `${n}${['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
+  }
+
+  /** Badge for an order that re-buys produce, e.g. { label: '2nd buy', tip: … }. */
+  protected repeatBadge(order: Order): { label: string; tip: string } | null {
+    const info = this.repeatByOrder().get(order.id);
+    if (!info) return null;
+    return {
+      label: `${this.ordinal(info.n)} buy`,
+      tip: `This is your ${this.ordinal(info.n)} time buying ${info.title}`,
+    };
+  }
+
   protected readonly me = computed(() => this.auth.profile());
 
   /* ---- Delivery address, field by field ---- */

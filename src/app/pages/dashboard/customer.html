@@ -164,6 +164,12 @@
                         <span style="font-size: 0.75rem; color: #475569;">
                           {{ itemsSummary(order) }}
                         </span>
+                        @if (repeatBadge(order); as repeat) {
+                          <span class="repeat-badge" [title]="repeat.tip">
+                            <app-icon name="repeat" [size]="12" />
+                            {{ repeat.label }}
+                          </span>
+                        }
                       </div>
                     </td>
                     <td class="num">
@@ -768,6 +774,12 @@
                         <span style="font-size: 0.75rem; color: #475569;">
                           {{ itemsSummary(order) }}
                         </span>
+                        @if (repeatBadge(order); as repeat) {
+                          <span class="repeat-badge" [title]="repeat.tip">
+                            <app-icon name="repeat" [size]="12" />
+                            {{ repeat.label }}
+                          </span>
+                        }
                       </div>
                     </td>
                     <td class="num">
