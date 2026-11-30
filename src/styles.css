@@ -1452,6 +1452,68 @@ select:focus-visible,
   flex: none;
 }
 
+/* Farmer dashboard: delivery price list */
+.delivery-bands {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.delivery-band {
+  margin-bottom: 0;
+  border-top: 3px solid #cbd5e1;
+}
+
+.delivery-band--sameState {
+  border-top-color: #16a34a;
+}
+
+.delivery-band--sameZone {
+  border-top-color: #d97706;
+}
+
+.delivery-band--otherZone {
+  border-top-color: #64748b;
+}
+
+.delivery-band__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.delivery-band__head h2 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.delivery-band__fee {
+  font-size: 1.15rem;
+  color: #0f172a;
+  white-space: nowrap;
+}
+
+.delivery-band__states {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.delivery-band__states li {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #334155;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
 /* Produce photo picker in the farmer's listing form */
 .produce-photo {
   display: flex;

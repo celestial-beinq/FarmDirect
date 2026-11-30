@@ -801,6 +801,106 @@
         </div>
       }
 
+      @case ('delivery') {
+        <div class="dash-bar" style="margin-bottom: 20px;">
+          <div>
+            <h1>Delivery</h1>
+            <p style="margin-top: 4px; color: var(--dash-muted); font-size: 0.875rem;">
+              What buyers pay for delivery from your farm, by where they live. The fee is added once per
+              order and paid to you with the order.
+            </p>
+          </div>
+        </div>
+
+        @if (!farmState()) {
+          <div class="notice notice--bad" role="alert" style="margin-bottom: 16px;">
+            We couldn't tell which state your farm is in, so every buyer is currently charged the
+            highest fee ({{ maxDeliveryFee | naira }}). Add your state to your farm location in
+            <a [routerLink]="[]" [queryParams]="{ tab: 'profile' }">Farm Profile</a> or
+            <a [routerLink]="[]" [queryParams]="{ tab: 'verification' }">KYC</a>.
+          </div>
+        }
+
+        <div class="stats">
+          <div class="stat">
+            <span>Delivering from</span>
+            <strong>{{ farmState() ? (farmState() === 'FCT' ? 'FCT (Abuja)' : farmState()) : 'Unknown' }}</strong>
+            @if (farmZone()) {
+              <small>{{ farmZone() }} region</small>
+            }
+          </div>
+          <div class="stat">
+            <span>Delivery fees earned</span><strong>{{ deliveryEarned() | naira }}</strong>
+            <small>{{ deliveryOrders().length }} paid {{ deliveryOrders().length === 1 ? 'order' : 'orders' }}</small>
+          </div>
+          <div class="stat">
+            <span>Deliveries to make</span><strong>{{ deliveriesPending() }}</strong>
+            <small>Every Sunday</small>
+          </div>
+        </div>
+
+        <div class="delivery-bands">
+          @for (b of deliveryBands(); track b.band) {
+            <section class="panel delivery-band" [class]="'delivery-band delivery-band--' + b.band">
+              <header class="delivery-band__head">
+                <div>
+                  <h2>{{ b.label }}</h2>
+                  <small class="muted">
+                    {{ b.states.length }} {{ b.states.length === 1 ? 'location' : 'locations' }}
+                  </small>
+                </div>
+                <strong class="delivery-band__fee">{{ b.fee | naira }}</strong>
+              </header>
+              @if (b.states.length) {
+                <ul class="delivery-band__states">
+                  @for (s of b.states; track s) {
+                    <li>{{ s }}</li>
+                  }
+                </ul>
+              } @else {
+                <p class="muted" style="margin: 0; font-size: 0.8rem;">None</p>
+              }
+            </section>
+          }
+        </div>
+
+        <div class="panel">
+          <div class="panel__head">
+            <h2>Recent deliveries</h2>
+          </div>
+          @if (deliveryOrders().length) {
+            <div class="table-wrap">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Order</th>
+                    <th>Customer</th>
+                    <th>Deliver to</th>
+                    <th class="num">Delivery fee</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (o of deliveryOrders().slice(0, 20); track o.id) {
+                    <tr>
+                      <td><strong class="mono" style="font-size: 0.85rem;">{{ o.code }}</strong></td>
+                      <td>{{ o.customerName || 'Customer' }}</td>
+                      <td>{{ orderState(o.address) }}</td>
+                      <td class="num"><strong>{{ o.deliveryFee ?? 0 | naira }}</strong></td>
+                      <td>
+                        <span class="badge-status" [class]="'badge-status--' + tone(o.status)">{{ o.status }}</span>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <p class="panel__empty">Delivery fees from new paid orders will appear here.</p>
+          }
+        </div>
+      }
+
       @case ('reviews') {
         <div class="dash-bar" style="margin-bottom: 20px;">
           <div>

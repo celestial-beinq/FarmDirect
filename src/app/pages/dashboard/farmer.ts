@@ -16,7 +16,18 @@ import {
 } from '../../core/accounts';
 import { AuthService } from '../../core/auth.service';
 import { CROP_CATEGORIES, Crop, UNIT_PLURALS, cropDiscount, newestFirst, photo } from '../../core/data';
-import { MAX_FARMER_DISCOUNT, applyDiscount } from '../../../../supabase/functions/_shared/pricing';
+import {
+  DELIVERY_BAND_LABEL,
+  DELIVERY_FEES,
+  type DeliveryBand,
+  MAX_FARMER_DISCOUNT,
+  NIGERIAN_STATES_FOR_DELIVERY,
+  applyDiscount,
+  deliveryFee,
+  detectState,
+  farmLocation,
+  zoneOf,
+} from '../../../../supabase/functions/_shared/pricing';
 import { ImageResizeError, MAX_UPLOAD_BYTES, compressImage } from '../../core/image-resize';
 import { sanitizeNumber, sanitizeText, sanitizeUrl } from '../../core/sanitizer';
 import { ProductForm, StoreService } from '../../core/store.service';
@@ -324,6 +335,50 @@ export class FarmerDashboard {
       .reduce((sum, o) => sum + o.total, 0),
   );
 
+  /* ---- Delivery price list (same rules the checkout charges) ---- */
+  /** Where buyers' delivery fees are measured from. */
+  private readonly farmLocationText = computed(() => {
+    const me = this.me();
+    return farmLocation(me?.addressParts?.farm?.state, me?.location);
+  });
+  protected readonly farmState = computed(() => detectState(this.farmLocationText()));
+  protected readonly farmZone = computed(() => zoneOf(this.farmState()));
+  protected readonly maxDeliveryFee = DELIVERY_FEES.otherZone;
+
+  /** Every state grouped by the fee a buyer there pays for an order from this farm. */
+  protected readonly deliveryBands = computed(() => {
+    const from = this.farmLocationText();
+    const bands: Record<DeliveryBand, string[]> = { sameState: [], sameZone: [], otherZone: [] };
+    for (const state of NIGERIAN_STATES_FOR_DELIVERY) {
+      bands[deliveryFee(from, state).band].push(state === 'FCT' ? 'FCT (Abuja)' : state);
+    }
+    return (Object.keys(bands) as DeliveryBand[]).map((band) => ({
+      band,
+      label: DELIVERY_BAND_LABEL[band],
+      fee: DELIVERY_FEES[band],
+      states: bands[band],
+    }));
+  });
+
+  /** Paid orders that carried a delivery fee, newest first. */
+  protected readonly deliveryOrders = computed(() =>
+    this.orders().filter(
+      (o) => (o.deliveryFee ?? 0) > 0 && o.status !== 'Awaiting payment' && o.status !== 'Cancelled',
+    ),
+  );
+  protected readonly deliveryEarned = computed(() =>
+    this.deliveryOrders().reduce((sum, o) => sum + (o.deliveryFee ?? 0), 0),
+  );
+  protected readonly deliveriesPending = computed(
+    () => this.deliveryOrders().filter((o) => o.status !== 'Delivered').length,
+  );
+
+  /** The buyer's state for an order, from its delivery address. */
+  protected orderState(address: string): string {
+    const state = detectState(address);
+    return state === 'FCT' ? 'FCT (Abuja)' : state || 'Unknown';
+  }
+
   /** What customers have said about my produce. */
   protected readonly reviews = signal<Review[]>([]);
   protected readonly averageRating = computed(() => {
@@ -440,6 +495,7 @@ export class FarmerDashboard {
     { id: 'overview', label: 'Overview', icon: 'grid', group: 'Workspace' },
     { id: 'analytics', label: 'Analytics', icon: 'chart', group: 'Workspace' },
     { id: 'orders', label: 'Orders', icon: 'box', group: 'Farm', count: this.toFulfil().length },
+    { id: 'delivery', label: 'Delivery', icon: 'truck', group: 'Farm' },
     {
       id: 'products',
       label: 'My Produce',

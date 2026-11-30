@@ -148,6 +148,16 @@ const ZONES: Record<string, string[]> = {
 const ZONE_OF = new Map<string, string>();
 for (const [zone, states] of Object.entries(ZONES)) for (const s of states) ZONE_OF.set(s, zone);
 
+/** Every state (+ FCT), alphabetically. */
+export const NIGERIAN_STATES_FOR_DELIVERY: readonly string[] = [...ZONE_OF.keys()].sort((a, b) =>
+  a.localeCompare(b),
+);
+
+/** The geopolitical zone a state belongs to ('' if unknown). */
+export function zoneOf(state: string): string {
+  return ZONE_OF.get(state) ?? '';
+}
+
 /** Spellings people actually type, mapped to the state name above. */
 const STATE_PATTERNS: Array<[RegExp, string]> = [
   ...[...ZONE_OF.keys()]
