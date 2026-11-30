@@ -370,6 +370,16 @@ export class CustomerDashboard {
     this.myOrdersPageWanted.set(1);
   }
 
+  /**
+   * One table row per unit bought: an order with Beans ×3 and Yam ×1 becomes
+   * four rows (three Beans, one Yam), each priced at its own unit price.
+   */
+  protected unitRows(order: Order): Order['items'] {
+    return order.items.flatMap((item) =>
+      Array.from({ length: Math.max(1, item.qty) }, () => ({ ...item, qty: 1 })),
+    );
+  }
+
   protected readonly me = computed(() => this.auth.profile());
 
   /* ---- Delivery address, field by field ---- */

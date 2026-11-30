@@ -133,7 +133,7 @@
               </thead>
               <tbody>
                 @for (order of pagedMyOrders(); track order.id) {
-                  @for (item of order.items; track $index; let count = $count) {
+                  @for (item of unitRows(order); track $index; let count = $count) {
                   <tr [class.is-expanded]="myOrdersExpandedId() === order.id" [class.is-continued]="$index > 0">
                     <td>
                       <div class="cell-single-line">
@@ -163,7 +163,9 @@
                       >
                         <img [src]="item.image | photo: 40" [alt]="item.title" class="order-mini-thumb" />
                         <span style="font-size: 0.75rem; color: #475569;">{{ item.title }}</span>
-                        <span class="order-qty">×{{ item.qty }}</span>
+                        @if (item.detail) {
+                          <span class="order-qty">{{ item.detail }}</span>
+                        }
                       </div>
                     </td>
                     <td class="num">
@@ -738,7 +740,7 @@
               </thead>
               <tbody>
                 @for (order of pageOrders(); track order.id) {
-                  @for (item of order.items; track $index; let count = $count) {
+                  @for (item of unitRows(order); track $index; let count = $count) {
                   <tr [class.is-expanded]="expandedOrderId() === order.id" [class.is-continued]="$index > 0">
                     <td>
                       <div class="cell-single-line">
@@ -768,7 +770,9 @@
                       >
                         <img [src]="item.image | photo: 40" [alt]="item.title" class="order-mini-thumb" />
                         <span style="font-size: 0.75rem; color: #475569;">{{ item.title }}</span>
-                        <span class="order-qty">×{{ item.qty }}</span>
+                        @if (item.detail) {
+                          <span class="order-qty">{{ item.detail }}</span>
+                        }
                       </div>
                     </td>
                     <td class="num">
