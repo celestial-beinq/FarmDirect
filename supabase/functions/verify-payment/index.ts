@@ -5,6 +5,7 @@
  * secret key) whether the payment really succeeded — the browser's word is
  * never taken for it — and if so releases the orders.
  */
+import { processEmailOutbox } from '../_shared/event-emails.ts';
 import { notifyPaidPurchase } from '../_shared/notifications.ts';
 import {
   HttpError,
@@ -71,6 +72,8 @@ serve(async (req) => {
   }
   if (outcome === 'confirmed' || outcome === 'already_confirmed') {
     await notifyPaidPurchase(admin, reference);
+    // The sale may have pushed stock low or sold it out: send those alerts too.
+    await processEmailOutbox(admin);
   }
 
   return json(req, 200, { status: 'success' });

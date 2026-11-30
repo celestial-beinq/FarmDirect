@@ -8,6 +8,7 @@
  * request must carry a signature made with our Paystack secret key;
  * anything without a valid signature is rejected.
  */
+import { processEmailOutbox } from '../_shared/event-emails.ts';
 import { notifyPaidPurchase } from '../_shared/notifications.ts';
 import { adminClient, clientIp, paystackSecret, rateLimit } from '../_shared/server.ts';
 
@@ -65,6 +66,8 @@ Deno.serve(async (req) => {
       if (error && !error.message.includes('Unknown payment reference')) throw error;
       if (outcome === 'confirmed' || outcome === 'already_confirmed') {
         await notifyPaidPurchase(admin, event.data.reference);
+        // The sale may have pushed stock low or sold it out: send those alerts too.
+        await processEmailOutbox(admin);
       }
     }
 

@@ -30,9 +30,9 @@ export const NOTIFY_TOPICS: Record<Role, NotifyTopic[]> = {
     },
     {
       id: 'offers',
-      label: 'New produce & offers',
-      hint: 'Fresh harvests and deals from farms you have bought from.',
-      on: false,
+      label: 'New produce',
+      hint: 'An email when a farm lists new produce on FarmDirect.',
+      on: true,
     },
   ],
   farmer: [
@@ -43,9 +43,15 @@ export const NOTIFY_TOPICS: Record<Role, NotifyTopic[]> = {
       on: true,
     },
     {
+      id: 'deliveries',
+      label: 'Delivered orders',
+      hint: 'When a customer receives an order from your farm.',
+      on: true,
+    },
+    {
       id: 'lowStock',
       label: 'Low-stock alerts',
-      hint: 'When a listing drops below your low-stock level.',
+      hint: 'When a listing drops below your low-stock level or sells out.',
       on: true,
     },
     {

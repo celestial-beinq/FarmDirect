@@ -444,6 +444,18 @@ export class StoreService {
     return message;
   }
 
+  /**
+   * Asks the server to send any emails the last change queued (order
+   * delivered, new review, stock alerts, new produce). Fire-and-forget: the
+   * emails are already safely queued in the database, so a failure here only
+   * delays them until the next call.
+   */
+  private flushEmails(): void {
+    const client = this.supabase.client;
+    if (!client || !this.auth.userId()) return;
+    client.functions.invoke('send-notifications', { body: {} }).catch(() => undefined);
+  }
+
   /** A farmer's new listing waits for admin approval (the database enforces this). */
   addProduct(farmId: string, rawForm: ProductForm): Promise<string | null> {
     const form = cleanProductForm(rawForm);
@@ -552,7 +564,10 @@ export class StoreService {
     );
     const client = this.supabase.client;
     if (!client || !isUuid(id)) return Promise.resolve(null);
-    return this.change((c) => c.from('products').update({ status }).eq('id', id));
+    return this.change((c) => c.from('products').update({ status }).eq('id', id)).then((err) => {
+      if (!err && status === 'live') this.flushEmails();
+      return err;
+    });
   }
 
   deleteProduct(id: string) {
@@ -754,7 +769,10 @@ export class StoreService {
       this.error.set('');
       return Promise.resolve(null);
     }
-    return this.change((c) => c.rpc('advance_order', { p_order_id: id, p_status: status }));
+    return this.change((c) => c.rpc('advance_order', { p_order_id: id, p_status: status })).then((err) => {
+      if (!err && status === 'Delivered') this.flushEmails();
+      return err;
+    });
   }
 
   removePool(id: string) {
@@ -958,7 +976,10 @@ export class StoreService {
         { product_id: productId, customer_id: customerId, rating, comment },
         { onConflict: 'product_id,customer_id' },
       );
-    if (!error) return null;
+    if (!error) {
+      this.flushEmails();
+      return null;
+    }
     return /row-level security/i.test(error.message)
       ? 'You can only review a product after an order containing it has been delivered.'
       : friendlyError(error);
