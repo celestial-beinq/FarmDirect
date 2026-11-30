@@ -15,7 +15,8 @@ import {
   tone,
 } from '../../core/accounts';
 import { AuthService } from '../../core/auth.service';
-import { CROP_CATEGORIES, Crop, UNIT_PLURALS, newestFirst, photo } from '../../core/data';
+import { CROP_CATEGORIES, Crop, UNIT_PLURALS, cropDiscount, newestFirst, photo } from '../../core/data';
+import { MAX_FARMER_DISCOUNT, applyDiscount } from '../../../../supabase/functions/_shared/pricing';
 import { ImageResizeError, MAX_UPLOAD_BYTES, compressImage } from '../../core/image-resize';
 import { sanitizeNumber, sanitizeText, sanitizeUrl } from '../../core/sanitizer';
 import { ProductForm, StoreService } from '../../core/store.service';
@@ -29,6 +30,17 @@ import { SuccessToast } from '../../shared/success-toast';
 import { DashSettings } from './settings';
 import { SettingsService } from '../../core/settings.service';
 
+/** Today's date in Nigeria (WAT) as YYYY-MM-DD, for the discount end-date picker. */
+function todayWat(): string {
+  return new Date(Date.now() + 3_600_000).toISOString().slice(0, 10);
+}
+
+/** A stored discount end (ISO timestamp) as the WAT calendar date shown in the picker. */
+function watDate(iso: string | null | undefined): string {
+  const t = Date.parse(iso ?? '');
+  return Number.isFinite(t) ? new Date(t + 3_600_000).toISOString().slice(0, 10) : '';
+}
+
 const EMPTY_FORM: ProductForm = {
   name: '',
   category: 'Vegetables',
@@ -36,6 +48,8 @@ const EMPTY_FORM: ProductForm = {
   unit: 'kg',
   quantity: 10,
   description: '',
+  discountPercent: 0,
+  discountEndsOn: '',
 };
 
 @Component({
@@ -675,6 +689,8 @@ export class FarmerDashboard {
       unit: product.unit,
       quantity: product.quantity,
       description: product.description,
+      discountPercent: product.discountPercent ?? 0,
+      discountEndsOn: watDate(product.discountEndsAt),
     });
     this.formError.set('');
     this.resetPhoto(product.image ? photo(product.image, 400) : '');
@@ -734,7 +750,9 @@ export class FarmerDashboard {
       [field]:
         field === 'price' || field === 'quantity'
           ? Math.max(0, Math.floor(Number(value)) || 0)
-          : value,
+          : field === 'discountPercent'
+            ? Math.min(MAX_FARMER_DISCOUNT, Math.max(0, Math.floor(Number(value)) || 0))
+            : value,
     }));
   }
 
@@ -758,10 +776,15 @@ export class FarmerDashboard {
       unit: sanitizeText(raw.unit, 30),
       quantity: sanitizeNumber(raw.quantity ?? 0, 0),
       description: sanitizeText(raw.description, 2000),
+      discountPercent: raw.discountPercent ?? 0,
+      discountEndsOn: raw.discountEndsOn || undefined,
     };
 
     if (form.name.length < 2) return this.formError.set('Give the listing a name.');
     if (form.price <= 0) return this.formError.set('Enter a price above ₦0.');
+    if (form.discountPercent && form.discountEndsOn && form.discountEndsOn < todayWat()) {
+      return this.formError.set('The discount end date is in the past. Pick today or a later date, or leave it empty.');
+    }
     if (this.photoBusy() || this.saving()) return;
 
     this.saving.set(true);
