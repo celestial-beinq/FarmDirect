@@ -47,18 +47,22 @@
     }
 
     @if (lowStockItems().length > 0) {
-      <aside class="notice notice--warn" role="alert" style="display: flex; align-items: flex-start; gap: 12px; background: #fff8eb; border: 1px solid #f9dfad; border-radius: 12px; padding: 14px 18px; margin-bottom: 24px;">
-        <span style="font-size: 1.4rem;">⚠️</span>
-        <div style="flex: 1;">
-          <strong style="color: #8c5700; font-size: 0.95rem;">Low Produce Stock Alert</strong>
-          <p style="margin: 2px 0 0; color: #784800; font-size: 0.88rem; line-height: 1.4;">
-            You have <b>{{ lowStockItems().length }}</b> produce item{{ lowStockItems().length === 1 ? '' : 's' }} with less than {{ lowStockThreshold() }} baskets/units remaining
-            @if (outOfStockItems().length > 0) {
-              (<b>{{ outOfStockItems().length }}</b> currently finished and shown as <b>Not Available</b> to customers)
-            }.
-            <a routerLink="/farmer" [queryParams]="{ tab: 'products' }" style="color: #8c5700; font-weight: 700; text-decoration: underline; margin-left: 4px;">Update quantity</a>
-          </p>
+      <aside class="stock-alert" role="alert">
+        <div class="stock-alert__lead">
+          <span class="stock-alert__icon" aria-hidden="true">
+            <app-icon name="alert-triangle" [size]="20" />
+          </span>
+          <div class="stock-alert__body">
+            <strong class="stock-alert__title">Low Produce Stock Alert</strong>
+            <p class="stock-alert__text">
+              You have <strong>{{ lowStockItems().length }}</strong> produce item{{ lowStockItems().length === 1 ? '' : 's' }} with less than {{ lowStockThreshold() }} baskets/units remaining@if (outOfStockItems().length > 0) { (<strong>{{ outOfStockItems().length }}</strong> currently finished and shown as <strong>Not Available</strong> to customers)}.
+            </p>
+          </div>
         </div>
+        <a routerLink="/farmer" [queryParams]="{ tab: 'products' }" class="stock-alert__btn">
+          Update quantity
+          <app-icon name="arrow-right" [size]="15" />
+        </a>
       </aside>
     }
 
