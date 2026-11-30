@@ -356,6 +356,8 @@ export class FarmerDashboard {
   protected readonly ratesDraft = signal<DeliveryRates | null>(null);
   protected readonly ratesSaving = signal(false);
   protected readonly ratesMessage = signal<{ ok: boolean; text: string } | null>(null);
+  /** Bumped on every successful save to play the animated "saved" toast. */
+  protected readonly ratesPulse = signal(0);
   /** The prices shown in the price boxes: unsaved edits, or what is saved. */
   protected readonly shownRates = computed(() => this.ratesDraft() ?? this.farmRates());
   /** True when the boxes differ from the saved prices, to show Save / Cancel. */
@@ -412,7 +414,8 @@ export class FarmerDashboard {
     this.ratesSaving.set(false);
     if (error) return this.ratesMessage.set({ ok: false, text: error });
     this.ratesDraft.set(null);
-    this.ratesMessage.set({ ok: true, text: 'Delivery prices saved. New orders use them right away.' });
+    this.ratesMessage.set(null);
+    this.ratesPulse.update((n) => n + 1);
   }
 
   /** Every state grouped by the fee a buyer there pays for an order from this farm. */

@@ -936,10 +936,15 @@
           </form>
 
           @if (ratesMessage(); as m) {
-            <p [class]="m.ok ? 'notice' : 'notice notice--bad'" role="status" style="margin: 0 18px 16px;">
+            <p class="notice notice--bad" role="alert" style="margin: 0 18px 16px;">
               {{ m.text }}
             </p>
           }
+          <app-success-toast
+            [pulse]="ratesPulse()"
+            message="Delivery prices saved"
+            detail="New orders use them right away."
+          />
         </section>
 
         <div class="panel">
