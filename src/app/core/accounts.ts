@@ -76,6 +76,8 @@ export interface Farmer {
   farmAddress?: string;
   /** Home and farmland addresses field by field, for re-editing the KYC form. */
   addressParts?: { home?: AddressParts; farm?: AddressParts };
+  /** The farm's own delivery prices; missing = marketplace defaults. */
+  deliveryRates?: { sameState: number; sameZone: number; otherZone: number };
 }
 
 export const ORDER_STEPS = ['Placed', 'Confirmed', 'Dispatched', 'Delivered'] as const;

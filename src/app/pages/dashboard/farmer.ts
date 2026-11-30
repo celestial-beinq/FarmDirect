@@ -20,12 +20,13 @@ import {
   DELIVERY_BAND_LABEL,
   DELIVERY_FEES,
   type DeliveryBand,
+  type DeliveryRates,
   MAX_FARMER_DISCOUNT,
   NIGERIAN_STATES_FOR_DELIVERY,
   applyDiscount,
   deliveryFee,
   detectState,
-  farmLocation,
+  MAX_DELIVERY_FEE,
   zoneOf,
 } from '../../../../supabase/functions/_shared/pricing';
 import { ImageResizeError, MAX_UPLOAD_BYTES, compressImage } from '../../core/image-resize';
@@ -339,11 +340,48 @@ export class FarmerDashboard {
   /** Where buyers' delivery fees are measured from. */
   private readonly farmLocationText = computed(() => {
     const me = this.me();
-    return farmLocation(me?.addressParts?.farm?.state, me?.location);
+    // The public farm location: the same value buyers' baskets and checkout use.
+    return me?.location ?? '';
   });
   protected readonly farmState = computed(() => detectState(this.farmLocationText()));
   protected readonly farmZone = computed(() => zoneOf(this.farmState()));
-  protected readonly maxDeliveryFee = DELIVERY_FEES.otherZone;
+  /** The farm's delivery prices: its own, or the marketplace defaults. */
+  protected readonly farmRates = computed<DeliveryRates>(() => this.me()?.deliveryRates ?? { ...DELIVERY_FEES });
+  protected readonly usingDefaultRates = computed(() => !this.me()?.deliveryRates);
+  protected readonly maxDeliveryFee = computed(() => this.farmRates().otherZone);
+  protected readonly deliveryFeeCap = MAX_DELIVERY_FEE;
+  protected readonly defaultRates = DELIVERY_FEES;
+
+  /** The delivery prices being edited (null = not editing). */
+  protected readonly ratesDraft = signal<DeliveryRates | null>(null);
+  protected readonly ratesSaving = signal(false);
+  protected readonly ratesMessage = signal<{ ok: boolean; text: string } | null>(null);
+
+  protected editRates(): void {
+    this.ratesMessage.set(null);
+    this.ratesDraft.set({ ...this.farmRates() });
+  }
+
+  protected setRate(band: DeliveryBand, value: string): void {
+    const n = Math.floor(Number(value));
+    this.ratesDraft.update((d) => (d ? { ...d, [band]: Number.isFinite(n) ? n : 0 } : d));
+  }
+
+  protected resetRatesToDefault(): void {
+    this.ratesDraft.set({ ...DELIVERY_FEES });
+  }
+
+  protected async saveRates(): Promise<void> {
+    const me = this.me();
+    const draft = this.ratesDraft();
+    if (!me || !draft || this.ratesSaving()) return;
+    this.ratesSaving.set(true);
+    const error = await this.store.saveDeliveryRates(me.id, draft);
+    this.ratesSaving.set(false);
+    if (error) return this.ratesMessage.set({ ok: false, text: error });
+    this.ratesDraft.set(null);
+    this.ratesMessage.set({ ok: true, text: 'Delivery prices saved. New orders use them right away.' });
+  }
 
   /** Every state grouped by the fee a buyer there pays for an order from this farm. */
   protected readonly deliveryBands = computed(() => {
@@ -355,7 +393,7 @@ export class FarmerDashboard {
     return (Object.keys(bands) as DeliveryBand[]).map((band) => ({
       band,
       label: DELIVERY_BAND_LABEL[band],
-      fee: DELIVERY_FEES[band],
+      fee: this.farmRates()[band],
       states: bands[band],
     }));
   });

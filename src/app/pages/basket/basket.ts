@@ -4,8 +4,8 @@ import {
   DELIVERY_BAND_LABEL,
   type DeliveryBand,
   buyerLocation,
+  DELIVERY_FEES,
   deliveryFee,
-  farmLocation,
   needsDelivery,
 } from '../../../../supabase/functions/_shared/pricing';
 import { AuthService } from '../../core/auth.service';
@@ -99,8 +99,8 @@ export class Basket {
     for (const [farmId, kinds] of farmKinds) {
       if (!needsDelivery(kinds)) continue;
       const farmer = farmers.get(farmId);
-      const where = farmLocation(farmer?.addressParts?.farm?.state, farmer?.location);
-      const { fee, band } = deliveryFee(where, buyerAt);
+      // Same inputs as checkout: the farm's public location and its own prices.
+      const { fee, band } = deliveryFee(farmer?.location, buyerAt, farmer?.deliveryRates ?? DELIVERY_FEES);
       deliveries.push({ farmId, farmName: farmer?.name ?? 'Farm', fee, band });
     }
     const deliveryTotal = deliveries.reduce((sum, d) => sum + d.fee, 0);

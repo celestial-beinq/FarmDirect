@@ -12,7 +12,7 @@ import { AddressParts, AppNotification, formatAddress,
 import { AuthService } from './auth.service';
 import { CartItem } from './cart.service';
 import { Animal, Crop, CropCategory, Pool, ProductStatus, defaultCropImage, resolveCropImage, unitsFromOption } from './data';
-import { MAX_FARMER_DISCOUNT } from '../../../supabase/functions/_shared/pricing';
+import { MAX_FARMER_DISCOUNT, type DeliveryRates, deliveryRates } from '../../../supabase/functions/_shared/pricing';
 import {
   MOCK_ANIMALS,
   MOCK_CROPS,
@@ -177,7 +177,7 @@ export class StoreService {
     const signedIn = !!profile?.id;
     const privilegedFarmReader = profile?.role === 'farmer' || profile?.role === 'admin';
 
-    const [verifiedFarms, ownedOrAllFarms, farmKycs, products, pools, orders, profiles, notifications] =
+    const [verifiedFarms, ownedOrAllFarms, farmKycs, products, pools, orders, profiles, notifications, deliveryRateRows] =
       await Promise.all([
         client.rpc('get_verified_farms'),
         privilegedFarmReader
@@ -207,6 +207,7 @@ export class StoreService {
               .order('created_at', { ascending: false })
               .limit(30)
           : { data: [], error: null },
+        client.from('farm_delivery_rates').select('farm_id, same_state, same_zone, other_zone'),
       ]);
 
     const coreFailed = [verifiedFarms, ownedOrAllFarms, farmKycs, products, pools, orders, profiles].find(
@@ -230,6 +231,11 @@ export class StoreService {
       this.notifications.set([]);
     }
 
+    // Optional: if the table isn't there yet, every farm simply uses the default prices.
+    const ratesByFarm = new Map<string, any>(
+      (deliveryRateRows.error ? [] : (deliveryRateRows.data ?? [])).map((r: any) => [r.farm_id, r]),
+    );
+
     const kycByFarm = new Map<string, any>(
       (farmKycs.data ?? []).map((k: any) => [k.farm_id, k]),
     );
@@ -244,8 +250,10 @@ export class StoreService {
       farmRows.length
         ? farmRows.map((f) => {
             const kyc = kycByFarm.get(f.id);
+            const rates = ratesByFarm.get(f.id);
             return {
               id: f.id,
+              ...(rates ? { deliveryRates: deliveryRates(rates) } : {}),
               ownerId: f.owner_id ?? null,
               name: f.name,
               location: f.location,
@@ -491,6 +499,32 @@ export class StoreService {
     const client = this.supabase.client;
     if (!client || !this.auth.userId()) return;
     client.functions.invoke('send-notifications', { body: {} }).catch(() => undefined);
+  }
+
+  /**
+   * Saves the farm's own delivery prices. The database only lets a farmer
+   * change their own farm's prices, each between ₦0 and ₦100,000.
+   */
+  async saveDeliveryRates(farmId: string, raw: DeliveryRates): Promise<string | null> {
+    const rates = deliveryRates({ same_state: raw.sameState, same_zone: raw.sameZone, other_zone: raw.otherZone });
+    if (rates.sameState !== raw.sameState || rates.sameZone !== raw.sameZone || rates.otherZone !== raw.otherZone) {
+      return 'Each delivery price must be a whole number from ₦0 to ₦100,000.';
+    }
+    this.farmers.update((list) => list.map((f) => (f.id === farmId ? { ...f, deliveryRates: rates } : f)));
+    const client = this.supabase.client;
+    if (!client || !isUuid(farmId)) return null;
+    return this.change((c) =>
+      c.from('farm_delivery_rates').upsert(
+        {
+          farm_id: farmId,
+          same_state: rates.sameState,
+          same_zone: rates.sameZone,
+          other_zone: rates.otherZone,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'farm_id' },
+      ),
+    );
   }
 
   /** A farmer's new listing waits for admin approval (the database enforces this). */
