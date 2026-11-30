@@ -1452,95 +1452,228 @@ select:focus-visible,
   flex: none;
 }
 
-/* Farmer dashboard: editable delivery prices */
-.delivery-prices__head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
+/* Farmer dashboard: delivery price list (one row per distance band) */
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
-.delivery-prices__form {
-  margin-top: 14px;
+.rates {
+  padding: 0;
+  overflow: hidden;
 }
 
-.delivery-prices__input {
+.rates__head {
+  padding: 16px 18px 12px;
+  border-bottom: 1px solid var(--dash-border);
+}
+
+.rates__head h2 {
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+
+.rates__head p {
+  margin: 0;
+  font-size: 0.82rem;
   display: flex;
   align-items: center;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
-.delivery-prices__input span {
-  font-weight: 600;
+.rates__tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #f1f5f9;
   color: #475569;
+  font-size: 0.7rem;
+  font-weight: 600;
 }
 
-.delivery-prices__input input {
-  flex: 1;
-  min-width: 0;
+.rates__tag--own {
+  background: #ecfdf5;
+  color: #047857;
 }
 
-/* Farmer dashboard: delivery price list */
-.delivery-bands {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 12px;
-  margin-bottom: 18px;
-}
-
-.delivery-band {
-  margin-bottom: 0;
-  border-top: 3px solid #cbd5e1;
-}
-
-.delivery-band--sameState {
-  border-top-color: #16a34a;
-}
-
-.delivery-band--sameZone {
-  border-top-color: #d97706;
-}
-
-.delivery-band--otherZone {
-  border-top-color: #64748b;
-}
-
-.delivery-band__head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-
-.delivery-band__head h2 {
-  margin: 0;
-  font-size: 0.95rem;
-}
-
-.delivery-band__fee {
-  font-size: 1.15rem;
-  color: #0f172a;
-  white-space: nowrap;
-}
-
-.delivery-band__states {
+.rates__list {
   list-style: none;
   margin: 0;
   padding: 0;
+}
+
+.rates__row {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr) 150px;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 18px;
+  border-bottom: 1px solid #f1f5f9;
+  --band: #94a3b8;
+}
+
+.rates__row--sameState {
+  --band: #16a34a;
+}
+
+.rates__row--sameZone {
+  --band: #d97706;
+}
+
+.rates__row--otherZone {
+  --band: #64748b;
+}
+
+.rates__zone {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.rates__zone strong {
+  display: block;
+  font-size: 0.9rem;
+  color: #0f172a;
+}
+
+.rates__zone small {
+  font-size: 0.75rem;
+  color: #64748b;
+}
+
+.rates__dot {
+  width: 10px;
+  height: 10px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--band);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--band) 18%, transparent);
+  flex: none;
+}
+
+.rates__states {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  min-width: 0;
 }
 
-.delivery-band__states li {
+.rates__chip {
   padding: 3px 9px;
   border-radius: 999px;
-  background: #f1f5f9;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
   color: #334155;
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   font-weight: 500;
+  white-space: nowrap;
+}
+
+.rates__more {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px dashed #cbd5e1;
+  color: #475569;
+  font-size: 0.74rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.rates__more:hover,
+.rates__more:focus-visible {
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+
+.rates__price {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.rates__price:focus-within {
+  border-color: var(--band);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--band) 20%, transparent);
+}
+
+.rates__naira {
+  font-weight: 700;
+  color: #64748b;
+}
+
+.rates__price input {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #0f172a;
+  text-align: right;
+}
+
+.rates__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 18px;
+  background: #f8fafc;
+}
+
+.rates__foot p {
+  margin: 0;
+  font-size: 0.76rem;
+}
+
+.rates__link {
+  margin-left: 6px;
+  color: #047857;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.rates__actions {
+  display: flex;
+  gap: 8px;
+}
+
+@media (max-width: 720px) {
+  .rates__row {
+    grid-template-columns: minmax(0, 1fr) 130px;
+    grid-template-areas:
+      'zone price'
+      'states states';
+    row-gap: 10px;
+  }
+
+  .rates__zone {
+    grid-area: zone;
+  }
+
+  .rates__price {
+    grid-area: price;
+  }
+
+  .rates__states {
+    grid-area: states;
+  }
 }
 
 /* Produce photo picker in the farmer's listing form */

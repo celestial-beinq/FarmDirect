@@ -352,29 +352,54 @@ export class FarmerDashboard {
   protected readonly deliveryFeeCap = MAX_DELIVERY_FEE;
   protected readonly defaultRates = DELIVERY_FEES;
 
-  /** The delivery prices being edited (null = not editing). */
+  /** Unsaved edits to the delivery prices (null = showing the saved prices). */
   protected readonly ratesDraft = signal<DeliveryRates | null>(null);
   protected readonly ratesSaving = signal(false);
   protected readonly ratesMessage = signal<{ ok: boolean; text: string } | null>(null);
+  /** The prices shown in the price boxes: unsaved edits, or what is saved. */
+  protected readonly shownRates = computed(() => this.ratesDraft() ?? this.farmRates());
+  /** True when the boxes differ from the saved prices, to show Save / Cancel. */
+  protected readonly ratesDirty = computed(() => {
+    const draft = this.ratesDraft();
+    const saved = this.farmRates();
+    return !!draft && (Object.keys(saved) as DeliveryBand[]).some((b) => draft[b] !== saved[b]);
+  });
+  protected readonly ratesAreDefault = computed(() => {
+    const shown = this.shownRates();
+    return (Object.keys(DELIVERY_FEES) as DeliveryBand[]).every((b) => shown[b] === DELIVERY_FEES[b]);
+  });
+  /** Bands whose long state list is expanded. */
+  protected readonly expandedBands = signal<ReadonlySet<DeliveryBand>>(new Set());
 
-  protected editRates(): void {
-    this.ratesMessage.set(null);
-    this.ratesDraft.set({ ...this.farmRates() });
+  protected toggleBand(band: DeliveryBand): void {
+    this.expandedBands.update((set) => {
+      const next = new Set(set);
+      if (next.has(band)) next.delete(band);
+      else next.add(band);
+      return next;
+    });
   }
 
   protected setRate(band: DeliveryBand, value: string): void {
     const n = Math.floor(Number(value));
-    this.ratesDraft.update((d) => (d ? { ...d, [band]: Number.isFinite(n) ? n : 0 } : d));
+    this.ratesMessage.set(null);
+    this.ratesDraft.set({ ...this.shownRates(), [band]: Number.isFinite(n) && n >= 0 ? n : 0 });
   }
 
   protected resetRatesToDefault(): void {
+    this.ratesMessage.set(null);
     this.ratesDraft.set({ ...DELIVERY_FEES });
+  }
+
+  protected cancelRates(): void {
+    this.ratesDraft.set(null);
+    this.ratesMessage.set(null);
   }
 
   protected async saveRates(): Promise<void> {
     const me = this.me();
     const draft = this.ratesDraft();
-    if (!me || !draft || this.ratesSaving()) return;
+    if (!me || !draft || !this.ratesDirty() || this.ratesSaving()) return;
     this.ratesSaving.set(true);
     const error = await this.store.saveDeliveryRates(me.id, draft);
     this.ratesSaving.set(false);
