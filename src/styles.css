@@ -1547,11 +1547,6 @@ select:focus-visible,
   box-shadow: 0 4px 12px -4px rgba(15, 23, 42, 0.08);
 }
 
-.rate-tile:focus-within {
-  border-color: var(--band);
-  box-shadow: 0 0 0 3px var(--band-line);
-}
-
 .rate-tile__top {
   display: flex;
   align-items: center;
