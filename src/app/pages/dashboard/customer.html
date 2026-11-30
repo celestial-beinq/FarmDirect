@@ -134,7 +134,7 @@
               <tbody>
                 @for (order of pagedMyOrders(); track order.id) {
                   @for (item of unitRows(order); track $index; let count = $count) {
-                  <tr [class.is-expanded]="myOrdersExpandedId() === order.id" [class.is-continued]="$index > 0">
+                  <tr [class.is-expanded]="myOrdersExpandedId() === order.id">
                     <td>
                       <div class="cell-single-line">
                         <strong class="mono" style="font-size: 0.85rem;">{{ order.code }}</strong>
@@ -752,7 +752,7 @@
               <tbody>
                 @for (order of pageOrders(); track order.id) {
                   @for (item of unitRows(order); track $index; let count = $count) {
-                  <tr [class.is-expanded]="expandedOrderId() === order.id" [class.is-continued]="$index > 0">
+                  <tr [class.is-expanded]="expandedOrderId() === order.id">
                     <td>
                       <div class="cell-single-line">
                         <strong class="mono" style="font-size: 0.85rem;">{{ order.code }}</strong>

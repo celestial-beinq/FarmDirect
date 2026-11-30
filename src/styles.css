@@ -1490,11 +1490,6 @@ select:focus-visible,
   color: #0f172a;
 }
 
-/* Later product rows of the same order sit closer to the first one. */
-.orders-table tr.is-continued td {
-  border-top-style: dashed;
-}
-
 .progress-mini {
   display: flex;
   flex-direction: column;
