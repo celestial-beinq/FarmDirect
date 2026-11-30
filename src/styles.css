@@ -1452,6 +1452,35 @@ select:focus-visible,
   flex: none;
 }
 
+/* Farmer dashboard: editable delivery prices */
+.delivery-prices__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.delivery-prices__form {
+  margin-top: 14px;
+}
+
+.delivery-prices__input {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.delivery-prices__input span {
+  font-weight: 600;
+  color: #475569;
+}
+
+.delivery-prices__input input {
+  flex: 1;
+  min-width: 0;
+}
+
 /* Farmer dashboard: delivery price list */
 .delivery-bands {
   display: grid;

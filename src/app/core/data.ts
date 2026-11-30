@@ -177,6 +177,7 @@ const CROP_IMAGE_BY_NAME: ReadonlyArray<readonly [RegExp, string]> = [
   [/\brodo|scotch bonnet/i, '/images/rodo.jpg'],
   [/\btatashe/i, '/images/tatashe.jpg'],
   [/\bokra/i, '/images/okra.jpg'],
+  [/\bewedu|jute mallow\b/i, '/images/ewedu.jpg'],
   [/\byam\b/i, IMAGES.yam],
   [/\bcassava/i, '/images/cassava.jpg'],
   [/\bsweet potato/i, '/images/sweetpotato.jpg'],

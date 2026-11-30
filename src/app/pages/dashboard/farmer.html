@@ -815,7 +815,7 @@
         @if (!farmState()) {
           <div class="notice notice--bad" role="alert" style="margin-bottom: 16px;">
             We couldn't tell which state your farm is in, so every buyer is currently charged the
-            highest fee ({{ maxDeliveryFee | naira }}). Add your state to your farm location in
+            "other region" price ({{ maxDeliveryFee() | naira }}). Add your state to your farm location in
             <a [routerLink]="[]" [queryParams]="{ tab: 'profile' }">Farm Profile</a> or
             <a [routerLink]="[]" [queryParams]="{ tab: 'verification' }">KYC</a>.
           </div>
@@ -837,6 +837,76 @@
             <span>Deliveries to make</span><strong>{{ deliveriesPending() }}</strong>
             <small>Every Sunday</small>
           </div>
+        </div>
+
+        <div class="panel delivery-prices">
+          <div class="panel__head delivery-prices__head">
+            <div>
+              <h2>Your delivery prices</h2>
+              <small class="muted">
+                @if (usingDefaultRates()) {
+                  You're using the FarmDirect default prices. Set your own to match your real delivery costs.
+                } @else {
+                  Your own prices. Buyers see them in their basket before paying.
+                }
+              </small>
+            </div>
+            @if (!ratesDraft()) {
+              <button type="button" class="btn btn--sm btn--soft" (click)="editRates()">
+                <app-icon name="settings" [size]="14" /> Set my prices
+              </button>
+            }
+          </div>
+
+          @if (ratesDraft(); as draft) {
+            <form class="form delivery-prices__form" (submit)="$event.preventDefault(); saveRates()">
+              @for (b of deliveryBands(); track b.band) {
+                <label>
+                  {{ b.label }}
+                  <span class="delivery-prices__input">
+                    <span aria-hidden="true">₦</span>
+                    <input
+                      type="number"
+                      min="0"
+                      [max]="deliveryFeeCap"
+                      step="50"
+                      required
+                      [value]="draft[b.band]"
+                      (input)="setRate(b.band, $any($event.target).value)"
+                    />
+                  </span>
+                  <small class="muted">
+                    {{ b.states.length }} {{ b.states.length === 1 ? 'location' : 'locations' }} · default
+                    {{ defaultRates[b.band] | naira }}
+                  </small>
+                </label>
+              }
+              <div class="form__foot wide">
+                <button type="submit" class="btn btn--primary" [disabled]="ratesSaving()">
+                  {{ ratesSaving() ? 'Saving…' : 'Save prices' }}
+                </button>
+                <button type="button" class="btn btn--ghost" (click)="ratesDraft.set(null)" [disabled]="ratesSaving()">
+                  Cancel
+                </button>
+                <button type="button" class="btn btn--ghost" (click)="resetRatesToDefault()" [disabled]="ratesSaving()">
+                  Use defaults
+                </button>
+              </div>
+              <p class="muted wide" style="margin: 0; font-size: 0.78rem;">
+                Set ₦0 to offer free delivery. Prices apply to new orders only; orders already paid keep
+                the fee the buyer was charged.
+              </p>
+            </form>
+          }
+          @if (ratesMessage(); as m) {
+            <p
+              [class]="m.ok ? 'notice' : 'notice notice--bad'"
+              role="status"
+              style="margin: 12px 0 0;"
+            >
+              {{ m.text }}
+            </p>
+          }
         </div>
 
         <div class="delivery-bands">

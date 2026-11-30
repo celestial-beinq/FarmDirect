@@ -4,6 +4,7 @@ import {
   DELIVERY_FEES,
   buyOptions as serverOptions,
   deliveryFee,
+  deliveryRates,
   detectState,
 } from '../../supabase/functions/_shared/pricing';
 import { App } from './app';
@@ -107,6 +108,11 @@ describe('App', () => {
     expect(deliveryFee('Abeokuta, Ogun State', 'Ikeja, Lagos').fee).toBe(DELIVERY_FEES.sameZone);
     expect(deliveryFee('Kano, Kano State', 'Lagos').fee).toBe(DELIVERY_FEES.otherZone);
     expect(deliveryFee('Lagos', '').fee).toBe(DELIVERY_FEES.otherZone);
+    // A farm's own prices replace the defaults; invalid values fall back to them.
+    const own = deliveryRates({ same_state: 0, same_zone: 2500, other_zone: 999999 });
+    expect(own).toEqual({ sameState: 0, sameZone: 2500, otherZone: DELIVERY_FEES.otherZone });
+    expect(deliveryFee('Lagos', 'Lagos', own).fee).toBe(0);
+    expect(deliveryFee('Lagos', 'Ibadan, Oyo', own).fee).toBe(2500);
   });
 
   it('should build photo URLs, unit labels, and status colours', () => {

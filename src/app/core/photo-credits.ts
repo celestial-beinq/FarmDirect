@@ -22,11 +22,11 @@ export const PHOTO_CREDITS: PhotoCredit[] = [
   },
   {
     "file": "/images/ewedu.jpg",
-    "title": "Ewedu Leaf",
-    "author": "Beeyah15",
-    "licence": "CC BY-SA 4.0",
-    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Ewedu_Leaf.jpg"
+    "title": "Fresh Harvested Ewedu Leaves (Jute Mallow)",
+    "author": "FarmDirect Harvest Studio",
+    "licence": "Original asset",
+    "licenceUrl": "",
+    "source": ""
   },
   {
     "file": "/images/shoko.jpg",

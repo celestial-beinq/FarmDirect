@@ -37,7 +37,11 @@ import { PHOTO_CREDITS } from '../../core/photo-credits';
                 <tr>
                   <td>
                     <span class="thumb"><img [src]="c.file" alt="" loading="lazy" /></span>
-                    <a [href]="c.source" target="_blank" rel="noopener">{{ c.title }}</a>
+                    @if (c.source) {
+                      <a [href]="c.source" target="_blank" rel="noopener">{{ c.title }}</a>
+                    } @else {
+                      <span>{{ c.title }}</span>
+                    }
                   </td>
                   <td>{{ c.author || 'Unknown' }}</td>
                   <td>
