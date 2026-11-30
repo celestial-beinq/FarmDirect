@@ -219,100 +219,6 @@
                   </tr>
                   }
 
-                  @if (myOrdersExpandedId() === order.id) {
-                    <tr class="table__expanded-row">
-                      <td colspan="8">
-                        <div class="order-expanded-card">
-                          <div class="order-expanded-header">
-                            <div>
-                              <h4>Order {{ order.code }} Details</h4>
-                              <small class="muted">
-                                {{ store.farmerName(order.farmerId) }} · Ordered on {{ order.date | date: 'medium' }}
-                              </small>
-                            </div>
-                            <span class="badge-status" [class]="'badge-status--' + tone(order.status)">
-                              {{ order.status }}
-                            </span>
-                          </div>
-
-                          @if (order.status === 'Awaiting payment') {
-                            <div class="notice" style="margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
-                              <span>
-                                {{ verifyFeedback() || 'Waiting for payment confirmation. If you were already charged on Paystack, verify now.' }}
-                              </span>
-                              <button
-                                type="button"
-                                class="btn btn--sm btn--primary"
-                                [disabled]="verifyingPayments()"
-                                (click)="verifyPendingPayments(true)"
-                              >
-                                {{ verifyingPayments() ? 'Checking…' : 'Verify Payment' }}
-                              </button>
-                            </div>
-                          } @else if (order.status !== 'Cancelled') {
-                            <ol class="tracker" [attr.aria-label]="'Order progress: ' + order.status">
-                              @for (step of steps; track step; let i = $index) {
-                                <li [class.is-done]="i <= stepIndex(order)">{{ step }}</li>
-                              }
-                            </ol>
-                          }
-
-                          <!-- Items ordered -->
-                          <ul class="order__items" style="margin-top: 16px;">
-                            @for (item of order.items; track $index) {
-                              <li>
-                                <img [src]="item.image | photo: 120" alt="" />
-                                <span>
-                                  {{ item.title }} <small>{{ item.detail }} × {{ item.qty }}</small>
-                                </span>
-                                @if (order.status === 'Delivered' && reviewLink(item); as link) {
-                                  <a [routerLink]="link" fragment="reviews" class="btn btn--sm btn--soft">Review</a>
-                                }
-                                <strong>{{ item.unitPrice * item.qty | naira }}</strong>
-                              </li>
-                            }
-                          </ul>
-
-                          <!-- Expanded Card Actions & Delivery Info -->
-                          <div class="order__foot" style="margin-top: 14px; padding-top: 12px;">
-                            <div>
-                              <small class="muted" style="display: block;">Delivery Address:</small>
-                              <span style="font-size: 0.825rem; font-weight: 500;">
-                                {{ order.address || me.address || 'Address on profile' }}
-                              </span>
-                            </div>
-                            <div class="order__actions">
-                              <button
-                                type="button"
-                                class="btn btn--sm btn--soft"
-                                (click)="reorder(order)"
-                              >
-                                <app-icon name="basket" [size]="14" /> Buy Again
-                              </button>
-                              @if (order.status === 'Dispatched') {
-                                <button
-                                  type="button"
-                                  class="btn btn--sm btn--primary"
-                                  (click)="store.advanceOrder(order.id, 'Delivered')"
-                                >
-                                  Confirm Received
-                                </button>
-                              }
-                              @if (order.status === 'Awaiting payment') {
-                                <button
-                                  type="button"
-                                  class="btn btn--sm btn--danger"
-                                  (click)="store.advanceOrder(order.id, 'Cancelled')"
-                                >
-                                  Cancel Order
-                                </button>
-                              }
-                            </div>
-                          </div>
-                        </div>
-                      </td>
-                    </tr>
-                  }
                 } @empty {
                   <tr>
                     <td colspan="8" class="panel__empty">
@@ -338,6 +244,111 @@
               </tbody>
             </table>
           </div>
+
+          <!-- Order details pop-up -->
+          @if (myOrdersSelected(); as order) {
+            <div class="vetting-backdrop" (click)="closeMyOrdersDetails()">
+              <div
+                class="vetting-card order-modal"
+                (click)="$event.stopPropagation()"
+                role="dialog"
+                aria-modal="true"
+                [attr.aria-label]="'Order ' + order.code + ' details'"
+              >
+                <button type="button" class="order-modal__close" aria-label="Close order details" (click)="closeMyOrdersDetails()">
+                  <app-icon name="close" [size]="18" />
+                </button>
+                <div class="order-expanded-card">
+                  <div class="order-expanded-header">
+                    <div>
+                      <h4>Order {{ order.code }} Details</h4>
+                      <small class="muted">
+                        {{ store.farmerName(order.farmerId) }} · Ordered on {{ order.date | date: 'medium' }}
+                      </small>
+                    </div>
+                    <span class="badge-status" [class]="'badge-status--' + tone(order.status)">
+                      {{ order.status }}
+                    </span>
+                  </div>
+
+                  @if (order.status === 'Awaiting payment') {
+                    <div class="notice" style="margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+                      <span>
+                        {{ verifyFeedback() || 'Waiting for payment confirmation. If you were already charged on Paystack, verify now.' }}
+                      </span>
+                      <button
+                        type="button"
+                        class="btn btn--sm btn--primary"
+                        [disabled]="verifyingPayments()"
+                        (click)="verifyPendingPayments(true)"
+                      >
+                        {{ verifyingPayments() ? 'Checking…' : 'Verify Payment' }}
+                      </button>
+                    </div>
+                  } @else if (order.status !== 'Cancelled') {
+                    <ol class="tracker" [attr.aria-label]="'Order progress: ' + order.status">
+                      @for (step of steps; track step; let i = $index) {
+                        <li [class.is-done]="i <= stepIndex(order)">{{ step }}</li>
+                      }
+                    </ol>
+                  }
+
+                  <!-- Items ordered -->
+                  <ul class="order__items" style="margin-top: 16px;">
+                    @for (item of order.items; track $index) {
+                      <li>
+                        <img [src]="item.image | photo: 120" alt="" />
+                        <span>
+                          {{ item.title }} <small>{{ item.detail }} × {{ item.qty }}</small>
+                        </span>
+                        @if (order.status === 'Delivered' && reviewLink(item); as link) {
+                          <a [routerLink]="link" fragment="reviews" class="btn btn--sm btn--soft">Review</a>
+                        }
+                        <strong>{{ item.unitPrice * item.qty | naira }}</strong>
+                      </li>
+                    }
+                  </ul>
+
+                  <!-- Expanded Card Actions & Delivery Info -->
+                  <div class="order__foot" style="margin-top: 14px; padding-top: 12px;">
+                    <div>
+                      <small class="muted" style="display: block;">Delivery Address:</small>
+                      <span style="font-size: 0.825rem; font-weight: 500;">
+                        {{ order.address || me.address || 'Address on profile' }}
+                      </span>
+                    </div>
+                    <div class="order__actions">
+                      <button
+                        type="button"
+                        class="btn btn--sm btn--soft"
+                        (click)="reorder(order)"
+                      >
+                        <app-icon name="basket" [size]="14" /> Buy Again
+                      </button>
+                      @if (order.status === 'Dispatched') {
+                        <button
+                          type="button"
+                          class="btn btn--sm btn--primary"
+                          (click)="store.advanceOrder(order.id, 'Delivered')"
+                        >
+                          Confirm Received
+                        </button>
+                      }
+                      @if (order.status === 'Awaiting payment') {
+                        <button
+                          type="button"
+                          class="btn btn--sm btn--danger"
+                          (click)="store.advanceOrder(order.id, 'Cancelled')"
+                        >
+                          Cancel Order
+                        </button>
+                      }
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          }
 
           <!-- Pagination Controls for My Orders -->
           @if (matchingMyOrders().length > 0) {
@@ -818,98 +829,6 @@
                   </tr>
                   }
 
-                  @if (expandedOrderId() === order.id) {
-                    <tr class="table__expanded-row">
-                      <td colspan="8">
-                        <div class="order-expanded-card">
-                          <div class="order-expanded-header">
-                            <div>
-                              <h4>Order {{ order.code }} — Live Tracking</h4>
-                              <small class="muted">
-                                {{ store.farmerName(order.farmerId) }} · Ordered on {{ order.date | date: 'medium' }}
-                              </small>
-                            </div>
-                            <span class="badge-status" [class]="'badge-status--' + tone(order.status)">
-                              {{ order.status }}
-                            </span>
-                          </div>
-
-                          @if (order.status === 'Awaiting payment') {
-                            <div class="notice" style="margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
-                              <span>
-                                {{ verifyFeedback() || 'Waiting for payment confirmation. If you were already charged on Paystack, verify now.' }}
-                              </span>
-                              <button
-                                type="button"
-                                class="btn btn--sm btn--primary"
-                                [disabled]="verifyingPayments()"
-                                (click)="verifyPendingPayments(true)"
-                              >
-                                {{ verifyingPayments() ? 'Checking…' : 'Verify Payment' }}
-                              </button>
-                            </div>
-                          } @else {
-                            <!-- Full visual tracker -->
-                            <ol class="tracker" [attr.aria-label]="'Order progress: ' + order.status">
-                              @for (step of steps; track step; let i = $index) {
-                                <li [class.is-done]="i <= stepIndex(order)">{{ step }}</li>
-                              }
-                            </ol>
-                          }
-
-                          <!-- Items ordered -->
-                          <ul class="order__items" style="margin-top: 16px;">
-                            @for (item of order.items; track $index) {
-                              <li>
-                                <img [src]="item.image | photo: 120" alt="" />
-                                <span>
-                                  {{ item.title }} <small>{{ item.detail }} × {{ item.qty }}</small>
-                                </span>
-                                <strong>{{ item.unitPrice * item.qty | naira }}</strong>
-                              </li>
-                            }
-                          </ul>
-
-                          <!-- Expanded Card Actions & Delivery Info -->
-                          <div class="order__foot" style="margin-top: 14px; padding-top: 12px;">
-                            <div>
-                              <small class="muted" style="display: block;">Delivery Address:</small>
-                              <span style="font-size: 0.825rem; font-weight: 500;">
-                                {{ order.address || me.address || 'Address on profile' }}
-                              </span>
-                            </div>
-                            <div class="order__actions">
-                              <button
-                                type="button"
-                                class="btn btn--sm btn--soft"
-                                (click)="reorder(order)"
-                              >
-                                <app-icon name="basket" [size]="14" /> Buy Again
-                              </button>
-                              @if (order.status === 'Dispatched') {
-                                <button
-                                  type="button"
-                                  class="btn btn--sm btn--primary"
-                                  (click)="store.advanceOrder(order.id, 'Delivered')"
-                                >
-                                  Confirm Received
-                                </button>
-                              }
-                              @if (order.status === 'Awaiting payment') {
-                                <button
-                                  type="button"
-                                  class="btn btn--sm btn--danger"
-                                  (click)="store.advanceOrder(order.id, 'Cancelled')"
-                                >
-                                  Cancel Order
-                                </button>
-                              }
-                            </div>
-                          </div>
-                        </div>
-                      </td>
-                    </tr>
-                  }
                 } @empty {
                   <tr>
                     <td colspan="8" class="panel__empty">
@@ -935,6 +854,109 @@
               </tbody>
             </table>
           </div>
+
+          <!-- Order details pop-up -->
+          @if (openOrderSelected(); as order) {
+            <div class="vetting-backdrop" (click)="closeOrderDetails()">
+              <div
+                class="vetting-card order-modal"
+                (click)="$event.stopPropagation()"
+                role="dialog"
+                aria-modal="true"
+                [attr.aria-label]="'Order ' + order.code + ' details'"
+              >
+                <button type="button" class="order-modal__close" aria-label="Close order details" (click)="closeOrderDetails()">
+                  <app-icon name="close" [size]="18" />
+                </button>
+                <div class="order-expanded-card">
+                  <div class="order-expanded-header">
+                    <div>
+                      <h4>Order {{ order.code }} — Live Tracking</h4>
+                      <small class="muted">
+                        {{ store.farmerName(order.farmerId) }} · Ordered on {{ order.date | date: 'medium' }}
+                      </small>
+                    </div>
+                    <span class="badge-status" [class]="'badge-status--' + tone(order.status)">
+                      {{ order.status }}
+                    </span>
+                  </div>
+
+                  @if (order.status === 'Awaiting payment') {
+                    <div class="notice" style="margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+                      <span>
+                        {{ verifyFeedback() || 'Waiting for payment confirmation. If you were already charged on Paystack, verify now.' }}
+                      </span>
+                      <button
+                        type="button"
+                        class="btn btn--sm btn--primary"
+                        [disabled]="verifyingPayments()"
+                        (click)="verifyPendingPayments(true)"
+                      >
+                        {{ verifyingPayments() ? 'Checking…' : 'Verify Payment' }}
+                      </button>
+                    </div>
+                  } @else {
+                    <!-- Full visual tracker -->
+                    <ol class="tracker" [attr.aria-label]="'Order progress: ' + order.status">
+                      @for (step of steps; track step; let i = $index) {
+                        <li [class.is-done]="i <= stepIndex(order)">{{ step }}</li>
+                      }
+                    </ol>
+                  }
+
+                  <!-- Items ordered -->
+                  <ul class="order__items" style="margin-top: 16px;">
+                    @for (item of order.items; track $index) {
+                      <li>
+                        <img [src]="item.image | photo: 120" alt="" />
+                        <span>
+                          {{ item.title }} <small>{{ item.detail }} × {{ item.qty }}</small>
+                        </span>
+                        <strong>{{ item.unitPrice * item.qty | naira }}</strong>
+                      </li>
+                    }
+                  </ul>
+
+                  <!-- Expanded Card Actions & Delivery Info -->
+                  <div class="order__foot" style="margin-top: 14px; padding-top: 12px;">
+                    <div>
+                      <small class="muted" style="display: block;">Delivery Address:</small>
+                      <span style="font-size: 0.825rem; font-weight: 500;">
+                        {{ order.address || me.address || 'Address on profile' }}
+                      </span>
+                    </div>
+                    <div class="order__actions">
+                      <button
+                        type="button"
+                        class="btn btn--sm btn--soft"
+                        (click)="reorder(order)"
+                      >
+                        <app-icon name="basket" [size]="14" /> Buy Again
+                      </button>
+                      @if (order.status === 'Dispatched') {
+                        <button
+                          type="button"
+                          class="btn btn--sm btn--primary"
+                          (click)="store.advanceOrder(order.id, 'Delivered')"
+                        >
+                          Confirm Received
+                        </button>
+                      }
+                      @if (order.status === 'Awaiting payment') {
+                        <button
+                          type="button"
+                          class="btn btn--sm btn--danger"
+                          (click)="store.advanceOrder(order.id, 'Cancelled')"
+                        >
+                          Cancel Order
+                        </button>
+                      }
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          }
 
           <!-- Pagination Controls -->
           @if (matchingOpenOrders().length > 0) {
