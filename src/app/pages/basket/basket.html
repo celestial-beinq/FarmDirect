@@ -54,16 +54,24 @@
                     </div>
                   }
 
-                  <div class="line__pricing">
-                    @if (item.discountPercent && item.originalUnitPrice && item.originalUnitPrice > item.unitPrice) {
-                      <span class="line__discount-badge">{{ item.discountPercent }}% off</span>
-                      <del class="line__original-price">{{ item.originalUnitPrice * item.qty | naira }}</del>
-                    }
-                    @if (item.qty > 1) {
-                      <span class="line__unit-price">{{ item.unitPrice | naira }} each</span>
-                    }
-                    <strong class="line__price">{{ item.unitPrice * item.qty | naira }}</strong>
-                  </div>
+                  @if (line(item.key); as priced) {
+                    <div class="line__pricing">
+                      @if (!priced.available) {
+                        <span class="line__discount-badge line__unavailable">
+                          {{ store.loaded() ? 'No longer available' : 'Checking price…' }}
+                        </span>
+                      } @else {
+                        @if (priced.discountPercent > 0) {
+                          <span class="line__discount-badge">{{ priced.discountPercent }}% off</span>
+                          <del class="line__original-price">{{ priced.originalUnitPrice * item.qty | naira }}</del>
+                        }
+                        @if (item.qty > 1) {
+                          <span class="line__unit-price">{{ priced.unitPrice | naira }} each</span>
+                        }
+                        <strong class="line__price">{{ priced.unitPrice * item.qty | naira }}</strong>
+                      }
+                    </div>
+                  }
                 </div>
               </div>
             </li>
@@ -74,28 +82,45 @@
           <h2>Order Summary</h2>
           <dl>
             <div>
-              <dt>Items</dt>
+              <dt>Number of items</dt>
               <dd>{{ cart.count() }}</dd>
             </div>
             <div>
-              <dt>Delivery</dt>
+              <dt>Delivery day</dt>
               <dd>Sunday</dd>
             </div>
-            @if (cart.savings() > 0) {
+            @if (quote().savings > 0) {
               <div>
-                <dt>Original price</dt>
-                <dd>{{ cart.originalTotal() | naira }}</dd>
+                <dt>Items before discount</dt>
+                <dd>{{ quote().originalTotal | naira }}</dd>
               </div>
               <div class="summary__discount">
-                <dt>Discount applied</dt>
-                <dd>-{{ cart.savings() | naira }}</dd>
+                <dt>Farmer discounts</dt>
+                <dd>-{{ quote().savings | naira }}</dd>
+              </div>
+            }
+            <div>
+              <dt>Items subtotal</dt>
+              <dd>{{ quote().itemsTotal | naira }}</dd>
+            </div>
+            @for (d of quote().deliveries; track d.farmId) {
+              <div class="summary__delivery">
+                <dt>
+                  Delivery from {{ d.farmName }}
+                  <small>{{ bandLabel[d.band] }}</small>
+                </dt>
+                <dd>{{ d.fee | naira }}</dd>
               </div>
             }
             <div class="summary__total">
-              <dt>Total</dt>
-              <dd class="price">{{ cart.total() | naira }}</dd>
+              <dt>Total to pay</dt>
+              <dd class="price">{{ quote().total | naira }}</dd>
             </div>
           </dl>
+          <p class="summary__note summary__note--fees">
+            You pay exactly this amount. Delivery is charged per farm: ₦1,500 within the same state,
+            ₦3,000 within the same region, ₦5,000 across regions.
+          </p>
           <p class="summary__note">
             <app-icon name="truck" [size]="18" /> Order before the end of Thursday for Sunday
             delivery.

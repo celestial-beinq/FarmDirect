@@ -12,6 +12,7 @@ import { AddressParts, AppNotification, formatAddress,
 import { AuthService } from './auth.service';
 import { CartItem } from './cart.service';
 import { Animal, Crop, CropCategory, Pool, ProductStatus, defaultCropImage, resolveCropImage, unitsFromOption } from './data';
+import { MAX_FARMER_DISCOUNT } from '../../../supabase/functions/_shared/pricing';
 import {
   MOCK_ANIMALS,
   MOCK_CROPS,
@@ -43,6 +44,20 @@ export interface ProductForm {
   description: string;
   /** Uploaded photo URL (product-images bucket). Empty = keep / use default. */
   image?: string;
+  /** Farmer's discount, 0–50% off every pack size. 0 = no discount. */
+  discountPercent?: number;
+  /** Last day of the discount (YYYY-MM-DD); empty = until removed. */
+  discountEndsOn?: string;
+}
+
+/**
+ * Database values for a form's discount: the percentage, and the end of the
+ * chosen last day in Nigeria (WAT, UTC+1), or null for no end date.
+ */
+function discountColumns(form: ProductForm): { discount_percent: number; discount_ends_at: string | null } {
+  const percent = form.discountPercent ?? 0;
+  const endsAt = percent > 0 && form.discountEndsOn ? `${form.discountEndsOn}T23:59:59+01:00` : null;
+  return { discount_percent: percent, discount_ends_at: endsAt };
 }
 
 /** Public URLs of farmer-uploaded photos contain this path. */
@@ -68,6 +83,9 @@ function cleanProductForm(form: ProductForm): ProductForm {
       form.image && /^https:\/\/[^\s"'<>`\\]+$/.test(form.image) && form.image.length <= 500
         ? form.image
         : undefined,
+    discountPercent: Math.floor(sanitizeNumber(form.discountPercent ?? 0, 0, MAX_FARMER_DISCOUNT)),
+    discountEndsOn:
+      form.discountEndsOn && /^\d{4}-\d{2}-\d{2}$/.test(form.discountEndsOn) ? form.discountEndsOn : undefined,
   };
 }
 
@@ -502,6 +520,8 @@ export class StoreService {
       description: form.description,
       image,
       gallery: [image],
+      discountPercent: form.discountPercent ?? 0,
+      discountEndsAt: discountColumns(form).discount_ends_at,
       origin: farm.location || 'Verified Nigerian Farm',
       highlights: ['Fresh harvest', 'Harvested to order'],
       tags: ['New Harvest'],
@@ -524,6 +544,7 @@ export class StoreService {
         description: form.description,
         image,
         ...(form.image ? { gallery: [form.image] } : {}),
+        ...discountColumns(form),
       }),
     );
   }
@@ -592,6 +613,8 @@ export class StoreService {
               quantity,
               description: form.description,
               ...(nextImage ? { image: nextImage, gallery: [nextImage] } : {}),
+              discountPercent: form.discountPercent ?? 0,
+              discountEndsAt: discountColumns(form).discount_ends_at,
               status: wasRejected ? 'pending' : c.status,
             }
           : c,
@@ -610,6 +633,7 @@ export class StoreService {
           quantity,
           description: form.description,
           ...(nextImage ? { image: nextImage, gallery: [nextImage] } : {}),
+          ...discountColumns(form),
           // An edited listing that was rejected goes back for another review.
           ...(wasRejected ? { status: 'pending' } : {}),
         })
@@ -888,6 +912,8 @@ export class StoreService {
    */
   checkout(
     items: CartItem[],
+    /** The total the basket showed. The server refuses to charge a different amount. */
+    expectedTotal?: number,
   ): Promise<{ data?: { authorizationUrl: string; reference: string }; error?: string }> {
     if (!this.supabase.client) {
       // Demo mode has no backend: decrement in-memory stock so the remaining counter updates immediately.
@@ -949,6 +975,7 @@ export class StoreService {
         poolId: item.poolId,
         amount: item.kind === 'pool' ? item.unitPrice : undefined,
       })),
+      expectedTotal,
     });
   }
 

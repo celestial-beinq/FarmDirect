@@ -249,6 +249,29 @@
   color: #047857;
 }
 
+.summary__delivery dt {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.summary__delivery dt small {
+  font-size: 0.74rem;
+  color: #64748b;
+}
+
+.summary__note--fees {
+  display: block;
+  color: #64748b;
+  font-size: 0.76rem;
+  line-height: 1.5;
+}
+
+.line__unavailable {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
 .summary__note {
   display: flex;
   gap: 10px;

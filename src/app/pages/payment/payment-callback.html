@@ -125,12 +125,12 @@
                 <dd>{{ receipt().paymentMethod }}</dd>
               </div>
               <div>
-                <dt>Amount</dt>
-                <dd>₦{{ formatAmount(receipt().total) }}</dd>
+                <dt>Items</dt>
+                <dd>₦{{ formatAmount(receipt().total - receipt().deliveryFee) }}</dd>
               </div>
               <div>
                 <dt>Delivery Fee</dt>
-                <dd>Free</dd>
+                <dd>₦{{ formatAmount(receipt().deliveryFee) }}</dd>
               </div>
               <div class="status__total">
                 <dt>Total Paid</dt>

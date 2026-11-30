@@ -21,7 +21,10 @@ export interface ReceiptData {
   /** When the order was placed (ISO), used to work out the delivery Sunday. */
   placedAt: string;
   items: ReceiptItem[];
+  /** Total paid, delivery included. */
   total: number;
+  /** Delivery fees included in `total`. */
+  deliveryFee: number;
   paymentMethod: string;
   customerName?: string;
   address?: string;
@@ -64,6 +67,7 @@ export class PaymentCallback {
     placedAt: new Date().toISOString(),
     items: [],
     total: 0,
+    deliveryFee: 0,
     paymentMethod: 'Paystack',
   });
 
@@ -187,6 +191,7 @@ export class PaymentCallback {
           })),
         );
         const total = matchedOrders.reduce((sum, o) => sum + o.total, 0);
+        const deliveryFee = matchedOrders.reduce((sum, o) => sum + (o.deliveryFee ?? 0), 0);
         const orderCode = matchedOrders
           .map((o) => 'ORD-' + o.code.replace(/^FD-/, ''))
           .join(', ');
@@ -201,6 +206,7 @@ export class PaymentCallback {
           placedAt,
           items,
           total,
+          deliveryFee,
           paymentMethod: 'Paystack',
           customerName,
           address,
@@ -222,6 +228,7 @@ export class PaymentCallback {
           placedAt: new Date().toISOString(),
           items,
           total,
+          deliveryFee: 0,
           paymentMethod: 'Paystack',
         });
       }
