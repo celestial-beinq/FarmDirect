@@ -117,10 +117,18 @@
               <dd class="price">{{ quote().total | naira }}</dd>
             </div>
           </dl>
-          <p class="summary__note summary__note--fees">
-            You pay exactly this amount. Delivery is charged per farm: ₦1,500 within the same state,
-            ₦3,000 within the same region, ₦5,000 across regions.
-          </p>
+          <details class="fees">
+            <summary>
+              <app-icon name="info" [size]="14" />
+              How is delivery worked out?
+            </summary>
+            <ul class="fees__list">
+              <li><span>Same state</span><strong>₦1,500</strong></li>
+              <li><span>Same region</span><strong>₦3,000</strong></li>
+              <li><span>Other region</span><strong>₦5,000</strong></li>
+            </ul>
+            <p class="fees__hint">Charged once per farm in your order.</p>
+          </details>
           <p class="summary__note">
             <app-icon name="truck" [size]="18" /> Order before the end of Thursday for Sunday
             delivery.
