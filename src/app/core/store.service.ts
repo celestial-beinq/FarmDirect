@@ -11,7 +11,7 @@ import { AddressParts, AppNotification, formatAddress,
 } from './accounts';
 import { AuthService } from './auth.service';
 import { CartItem } from './cart.service';
-import { Animal, Crop, CropCategory, DEFAULT_IMAGE, Pool, ProductStatus, unitsFromOption } from './data';
+import { Animal, Crop, CropCategory, Pool, ProductStatus, defaultCropImage, resolveCropImage, unitsFromOption } from './data';
 import {
   MOCK_ANIMALS,
   MOCK_CROPS,
@@ -255,23 +255,29 @@ export class StoreService {
     const cropRows = productRows.filter((p) => p.kind === 'crop');
     this.crops.set(
       cropRows.length
-        ? cropRows.map((p) => ({
-            id: p.id,
-            name: p.name,
-            category: p.category,
-            price: p.price,
-            unit: p.unit,
-            quantity: Number(p.quantity ?? 0),
-            tags: p.tags,
-            image: p.image,
-            gallery: p.gallery.length ? p.gallery : [p.image],
-            origin: location.get(p.farm_id) ?? '',
-            description: p.description,
-            highlights: p.highlights,
-            farmerId: p.farm_id,
-            status: p.status,
-            createdAt: p.created_at,
-          }))
+        ? cropRows.map((p) => {
+            const image = resolveCropImage(p.image, p.category, p.name);
+            const gallery = p.gallery.length
+              ? p.gallery.map((g: string) => resolveCropImage(g, p.category, p.name))
+              : [image];
+            return {
+              id: p.id,
+              name: p.name,
+              category: p.category,
+              price: p.price,
+              unit: p.unit,
+              quantity: Number(p.quantity ?? 0),
+              tags: p.tags,
+              image,
+              gallery,
+              origin: location.get(p.farm_id) ?? '',
+              description: p.description,
+              highlights: p.highlights,
+              farmerId: p.farm_id,
+              status: p.status,
+              createdAt: p.created_at,
+            };
+          })
         : (this.supabase.configured ? [] : MOCK_CROPS),
     );
 
@@ -330,7 +336,7 @@ export class StoreService {
               kind: i.kind,
               title: i.title,
               detail: i.detail,
-              image: i.image,
+              image: i.kind === 'crop' ? resolveCropImage(i.image, 'Grains', i.title) : i.image,
               unitPrice: i.unit_price,
               qty: i.qty,
             })),
@@ -482,7 +488,7 @@ export class StoreService {
     }
 
     const quantity = Math.max(0, Math.floor(form.quantity ?? 0));
-    const image = form.image || DEFAULT_IMAGE[form.category];
+    const image = form.image || defaultCropImage(form.category, form.name);
     const newCrop: Crop = {
       id: `crop-${Date.now()}`,
       name: form.name,
@@ -567,6 +573,10 @@ export class StoreService {
     const form = cleanProductForm(rawForm);
     if (form.name.length < 2) return Promise.resolve('Enter a product name.');
     const quantity = Math.max(0, Math.floor(form.quantity ?? 0));
+    const existing = this.crops().find((c) => c.id === id);
+    const resolved =
+      !form.image && existing ? resolveCropImage(existing.image, form.category, form.name) : undefined;
+    const nextImage = form.image || (resolved && resolved !== existing?.image ? resolved : undefined);
     this.crops.update((list) =>
       list.map((c) =>
         c.id === id
@@ -578,7 +588,7 @@ export class StoreService {
               unit: form.unit,
               quantity,
               description: form.description,
-              ...(form.image ? { image: form.image, gallery: [form.image] } : {}),
+              ...(nextImage ? { image: nextImage, gallery: [nextImage] } : {}),
               status: wasRejected ? 'pending' : c.status,
             }
           : c,
@@ -596,7 +606,7 @@ export class StoreService {
           unit: form.unit,
           quantity,
           description: form.description,
-          ...(form.image ? { image: form.image, gallery: [form.image] } : {}),
+          ...(nextImage ? { image: nextImage, gallery: [nextImage] } : {}),
           // An edited listing that was rejected goes back for another review.
           ...(wasRejected ? { status: 'pending' } : {}),
         })

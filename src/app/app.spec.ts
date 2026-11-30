@@ -4,7 +4,7 @@ import { buyOptions as serverOptions } from '../../supabase/functions/_shared/pr
 import { App } from './app';
 import { tone } from './core/accounts';
 import { CartItem, CartService } from './core/cart.service';
-import { buyOptions, formatUnit, photo } from './core/data';
+import { buyOptions, defaultCropImage, formatUnit, photo, resolveCropImage } from './core/data';
 
 describe('App', () => {
   beforeEach(async () => {
@@ -105,5 +105,18 @@ describe('App', () => {
     expect(tone('Delivered')).toBe('good');
     expect(tone('Awaiting payment')).toBe('warn');
     expect(tone('Cancelled')).toBe('bad');
+  });
+
+  it('should match beans and other named crops to real crop images instead of the rice fallback', () => {
+    expect(defaultCropImage('Grains', 'Beans')).toBe('/images/beans.jpg');
+    expect(defaultCropImage('Grains', 'Honey Beans')).toBe('/images/beans.jpg');
+    expect(defaultCropImage('Grains', 'White Cowpea')).toBe('/images/cowpea.jpg');
+    expect(defaultCropImage('Grains', 'Abakaliki Rice')).toBe('/images/rice.jpg');
+
+    expect(resolveCropImage('/images/rice.jpg', 'Grains', 'Beans')).toBe('/images/beans.jpg');
+    expect(resolveCropImage('/images/rice.jpg', 'Grains', 'Abakaliki Rice')).toBe('/images/rice.jpg');
+    expect(resolveCropImage('https://example.com/custom-beans.jpg', 'Grains', 'Beans')).toBe(
+      'https://example.com/custom-beans.jpg',
+    );
   });
 });

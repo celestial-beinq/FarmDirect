@@ -140,6 +140,66 @@ export const DEFAULT_IMAGE: Record<CropCategory, string> = {
   Grains: IMAGES.rice,
 };
 
+const CROP_IMAGE_BY_NAME: ReadonlyArray<readonly [RegExp, string]> = [
+  [/\b(locust|iru)\b/i, '/images/iru.jpg'],
+  [/\b(white\s*beans?|cowpea|iron\s*beans?)\b/i, '/images/cowpea.jpg'],
+  [/\b(drum\s*beans?|beans2)\b/i, '/images/beans2.jpg'],
+  [/\b(beans?|oloyin|aganyin)\b/i, IMAGES.beans],
+  [/\bofada\b/i, '/images/ofada.jpg'],
+  [/\bacha|fonio|hungry rice\b/i, '/images/acha.jpg'],
+  [/\bsorghum|guinea corn|dawa\b/i, '/images/sorghum.jpg'],
+  [/\b(maize|corn)\b/i, IMAGES.maize],
+  [/\begusi|melon seed/i, '/images/egusi.jpg'],
+  [/\bogbono|apon\b/i, '/images/ogbono.jpg'],
+  [/\bgroundnut|peanut/i, '/images/groundnut.jpg'],
+  [/\bsesame|beniseed/i, '/images/sesame.jpg'],
+  [/\byellow garri\b/i, '/images/yellowgarri.jpg'],
+  [/\bgarri\b/i, '/images/garri.jpg'],
+  [/\bhoney\b/i, '/images/honey.jpg'],
+  [/\bpalm oil\b/i, IMAGES.palmoil],
+  [/\brice\b/i, IMAGES.rice],
+  [/\btomato/i, IMAGES.tomatoes],
+  [/\bonion/i, IMAGES.onions],
+  [/\brodo|scotch bonnet/i, '/images/rodo.jpg'],
+  [/\btatashe/i, '/images/tatashe.jpg'],
+  [/\bokra/i, '/images/okra.jpg'],
+  [/\byam\b/i, IMAGES.yam],
+  [/\bcassava/i, '/images/cassava.jpg'],
+  [/\bsweet potato/i, '/images/sweetpotato.jpg'],
+  [/\bplantain/i, IMAGES.plantain],
+  [/\bmango/i, IMAGES.mango],
+  [/\borange/i, IMAGES.oranges],
+  [/\bpineapple/i, IMAGES.pineapple],
+  [/\bwatermelon/i, '/images/watermelon.jpg'],
+  [/\bavocado/i, '/images/avocado.jpg'],
+  [/\bpawpaw|papaya/i, '/images/pawpaw.jpg'],
+];
+
+/** Picks a produce-matched stock image before falling back to the category default. */
+export function defaultCropImage(category: CropCategory, name = ''): string {
+  const specific = CROP_IMAGE_BY_NAME.find(([pattern]) => pattern.test(name))?.[1];
+  return specific ?? DEFAULT_IMAGE[category];
+}
+
+/**
+ * Replaces missing images or generic Grains-fallback (`/images/rice.jpg`) photos
+ * with a crop-matched real photo (e.g. Beans -> `/images/beans.jpg`) while preserving
+ * farmer uploads and intentional rice photos.
+ */
+export function resolveCropImage(
+  image: string | undefined,
+  category: CropCategory | string,
+  name = '',
+): string {
+  const fallback = DEFAULT_IMAGE[category as CropCategory] ?? IMAGES.vegMix;
+  const specific = CROP_IMAGE_BY_NAME.find(([pattern]) => pattern.test(name))?.[1];
+  if (!image) return specific ?? fallback;
+  if (image === IMAGES.rice && specific && specific !== IMAGES.rice) {
+    return specific;
+  }
+  return image;
+}
+
 export const STORAGE_TIPS: Record<CropCategory, string> = {
   Vegetables:
     'Store leafy greens (Ugu, Ewedu, Shoko, Scent Leaves, Waterleaf) wrapped loosely in dry paper or airy bags in your crisper drawer. Keep plum tomatoes, tatashe, rodo and red onions in a ventilated basket at room temperature. Keep fresh ginger dry and unpeeled.',
