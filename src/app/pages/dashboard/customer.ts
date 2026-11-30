@@ -1,5 +1,5 @@
 import { DatePipe, isPlatformBrowser } from '@angular/common';
-import { Component, PLATFORM_ID, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, HostListener, PLATFORM_ID, computed, effect, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import {
   AddressParts,
@@ -213,8 +213,21 @@ export class CustomerDashboard {
     this.pageWanted.set(p);
   }
 
-  protected toggleExpand(orderId: string): void {
-    this.expandedOrderId.set(this.expandedOrderId() === orderId ? null : orderId);
+  /** The in-progress order shown in the details pop-up, if any. */
+  protected readonly openOrderSelected = computed(() => {
+    const id = this.expandedOrderId();
+    return id ? (this.orders().find((o) => o.id === id) ?? null) : null;
+  });
+
+  protected closeOrderDetails(): void {
+    this.expandedOrderId.set(null);
+  }
+
+  /** Escape closes whichever order details pop-up is open. */
+  @HostListener('document:keydown.escape')
+  protected onEscape(): void {
+    this.expandedOrderId.set(null);
+    this.myOrdersExpandedId.set(null);
   }
 
   protected resetFilters(): void {
@@ -357,8 +370,14 @@ export class CustomerDashboard {
     this.myOrdersPageWanted.set(p);
   }
 
-  protected toggleMyOrdersExpand(orderId: string): void {
-    this.myOrdersExpandedId.set(this.myOrdersExpandedId() === orderId ? null : orderId);
+  /** The order shown in the "My orders" details pop-up, if any. */
+  protected readonly myOrdersSelected = computed(() => {
+    const id = this.myOrdersExpandedId();
+    return id ? (this.orders().find((o) => o.id === id) ?? null) : null;
+  });
+
+  protected closeMyOrdersDetails(): void {
+    this.myOrdersExpandedId.set(null);
   }
 
   protected resetMyOrdersFilters(): void {

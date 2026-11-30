@@ -208,11 +208,11 @@
                         <button
                           type="button"
                           class="btn btn--sm btn--soft"
-                          (click)="toggleMyOrdersExpand(order.id)"
-                          [attr.aria-expanded]="myOrdersExpandedId() === order.id"
+                          (click)="myOrdersExpandedId.set(order.id)"
+                          aria-haspopup="dialog"
                         >
-                          <app-icon [name]="myOrdersExpandedId() === order.id ? 'minus' : 'plus'" [size]="12" />
-                          {{ myOrdersExpandedId() === order.id ? 'Close' : 'Details' }}
+                          <app-icon name="eye" [size]="12" />
+                          Details
                         </button>
                       </div>
                     </td>
@@ -818,11 +818,11 @@
                         <button
                           type="button"
                           class="btn btn--sm btn--soft"
-                          (click)="toggleExpand(order.id)"
-                          [attr.aria-expanded]="expandedOrderId() === order.id"
+                          (click)="expandedOrderId.set(order.id)"
+                          aria-haspopup="dialog"
                         >
-                          <app-icon [name]="expandedOrderId() === order.id ? 'minus' : 'plus'" [size]="12" />
-                          {{ expandedOrderId() === order.id ? 'Close' : 'Details' }}
+                          <app-icon name="eye" [size]="12" />
+                          Details
                         </button>
                       </div>
                     </td>
