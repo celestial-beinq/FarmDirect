@@ -857,7 +857,7 @@
               @for (b of deliveryBands(); track b.band) {
                 <label class="rate-tile" [class]="'rate-tile rate-tile--' + b.band">
                   <span class="rate-tile__top">
-                    <span class="rate-tile__name">{{ b.label }}</span>
+                    <span class="rate-tile__badge">{{ b.label }}</span>
                     <span class="rate-tile__count">
                       {{ b.states.length }} {{ b.states.length === 1 ? 'location' : 'locations' }}
                     </span>
@@ -876,12 +876,15 @@
                       (input)="setRate(b.band, $any($event.target).value)"
                       [disabled]="ratesSaving()"
                     />
+                    <span class="rate-tile__unit">per order</span>
                   </span>
                   <span class="rate-tile__hint">
                     @if (shownRates()[b.band] === 0) {
-                      Free delivery
+                      <span class="rate-tile__free">Free delivery</span>
+                    } @else if (shownRates()[b.band] !== defaultRates[b.band]) {
+                      Default was {{ defaultRates[b.band] | naira }}
                     } @else {
-                      Default {{ defaultRates[b.band] | naira }}
+                      FarmDirect default
                     }
                   </span>
                 </label>

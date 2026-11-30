@@ -1526,49 +1526,71 @@ select:focus-visible,
 .rates__tiles {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  gap: 14px;
 }
 
 .rate-tile {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 14px 16px 12px;
-  border: 1px solid var(--band-line);
-  border-top: 4px solid var(--band);
-  border-radius: 12px;
-  background: var(--band-soft);
+  gap: 4px;
+  padding: 16px 18px 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   cursor: text;
-  transition: box-shadow 0.15s ease;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.rate-tile:hover {
+  border-color: #cbd5e1;
+  box-shadow: 0 4px 12px -4px rgba(15, 23, 42, 0.08);
 }
 
 .rate-tile:focus-within {
+  border-color: var(--band);
   box-shadow: 0 0 0 3px var(--band-line);
 }
 
 .rate-tile__top {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
 
-.rate-tile__name {
-  font-size: 0.9rem;
+.rate-tile__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 8px;
+  border-radius: 999px;
+  background: var(--band-soft);
+  color: var(--band);
+  font-size: 0.78rem;
   font-weight: 700;
-  color: #0f172a;
+}
+
+.rate-tile__badge::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--band);
 }
 
 .rate-tile__count {
   font-size: 0.72rem;
-  font-weight: 600;
-  color: var(--band);
+  font-weight: 500;
+  color: #94a3b8;
   white-space: nowrap;
 }
 
 .rate-tile__where {
-  font-size: 0.78rem;
-  color: #64748b;
+  margin-top: 8px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: #334155;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1576,41 +1598,62 @@ select:focus-visible,
 
 .rate-tile__price {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 4px;
-  margin-top: 4px;
-  padding: 2px 12px;
-  border: 1px solid #cbd5e1;
-  border-radius: 10px;
-  background: #ffffff;
+  margin-top: 10px;
+  padding-bottom: 6px;
+  border-bottom: 2px solid #e2e8f0;
+  transition: border-color 0.15s ease;
 }
 
 .rate-tile:focus-within .rate-tile__price {
-  border-color: var(--band);
+  border-bottom-color: var(--band);
 }
 
 .rate-tile__naira {
-  font-size: 1.1rem;
+  font-size: 1.25rem;
   font-weight: 700;
   color: #94a3b8;
 }
 
 .rate-tile__price input {
+  flex: 1;
   width: 100%;
   min-width: 0;
-  padding: 8px 0;
+  padding: 0;
   border: 0;
   outline: none;
   background: transparent;
-  font-size: 1.35rem;
+  font-size: 1.75rem;
   font-weight: 800;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
   color: #0f172a;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.rate-tile__price input::-webkit-outer-spin-button,
+.rate-tile__price input::-webkit-inner-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+.rate-tile__unit {
+  font-size: 0.74rem;
+  color: #94a3b8;
+  white-space: nowrap;
 }
 
 .rate-tile__hint {
+  margin-top: 6px;
   font-size: 0.72rem;
   color: #94a3b8;
+}
+
+.rate-tile__free {
+  color: #16a34a;
+  font-weight: 600;
 }
 
 /* State map */
