@@ -217,8 +217,6 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
               <div class="season__card">
                 <div class="season__meta">
                   <span>Season 0{{ i + 1 }}</span>
-                  <span class="season__meta-dot" aria-hidden="true">•</span>
-                  <span>{{ monthsLabel(s.months) }}</span>
                 </div>
                 <h3 class="season__title">{{ s.name }}</h3>
                 <p class="season__note">{{ s.note }}</p>
@@ -863,10 +861,6 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 
     .season.is-now .season__meta {
       color: var(--green-700, #1e5631);
-    }
-
-    .season__meta-dot {
-      opacity: 0.5;
     }
 
     .season__title {
