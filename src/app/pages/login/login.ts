@@ -746,46 +746,47 @@ import { PhotoPipe } from '../../shared/pipes';
     }
 
     /* ---------- Brand panel ---------- */
+    /* Photo on top (clear, no wash), text on a solid green base below. */
     .auth__visual {
       position: relative;
       display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: clamp(32px, 4vw, 72px);
-      background-color: var(--green-900);
-      background-size: cover;
-      background-position: center;
+      flex-direction: column;
+      background: var(--green-900);
       color: var(--white);
       overflow: hidden;
     }
 
-    .auth__visual::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      /* Darker only behind the text (left), clear on the right so the photo shows. */
-      background:
-        linear-gradient(
-          90deg,
-          rgba(18, 40, 26, 0.72) 0%,
-          rgba(18, 40, 26, 0.5) 45%,
-          rgba(18, 40, 26, 0.12) 100%
-        ),
-        linear-gradient(180deg, transparent 60%, rgba(18, 40, 26, 0.35) 100%);
+    .auth__photo {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 220px;
+      overflow: hidden;
     }
 
-    /* Keeps white text readable over the brighter parts of the photo. */
-    .auth__visual h2,
-    .auth__lede,
-    .auth__perks strong,
-    .auth__perks small {
-      text-shadow: 0 1px 12px rgba(0, 0, 0, 0.45);
+    .auth__photo img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 38%;
+    }
+
+    /* Only the bottom edge melts into the green, so the text never sits on the photo. */
+    .auth__photo::after {
+      content: '';
+      position: absolute;
+      inset: auto 0 0;
+      height: 45%;
+      background: linear-gradient(180deg, rgba(18, 40, 26, 0) 0%, var(--green-900) 100%);
     }
 
     .auth__visual-inner {
       position: relative;
-      max-width: 500px;
       width: 100%;
+      max-width: calc(500px + 2 * clamp(32px, 4vw, 72px));
+      margin: -28px auto 0;
+      padding: 0 clamp(32px, 4vw, 72px) clamp(32px, 4vw, 56px);
     }
 
     .auth__kicker {
@@ -1806,7 +1807,7 @@ import { PhotoPipe } from '../../shared/pipes';
       }
 
       .auth__visual-inner {
-        max-width: 580px;
+        max-width: calc(580px + 2 * 72px);
       }
 
       .auth__visual h2 {
@@ -1823,8 +1824,8 @@ import { PhotoPipe } from '../../shared/pipes';
         grid-template-columns: minmax(0, 1fr) minmax(440px, 490px);
       }
 
-      .auth__visual {
-        padding: 32px 24px;
+      .auth__visual-inner {
+        padding: 0 24px 28px;
       }
 
       .auth__main {
@@ -1853,22 +1854,19 @@ import { PhotoPipe } from '../../shared/pipes';
       }
 
       .auth__visual {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        min-height: 200px;
-        padding: 28px 20px;
         text-align: center;
       }
 
-      /* Text is centred here, so shade evenly instead of from the left. */
-      .auth__visual::before {
-        background: rgba(18, 40, 26, 0.5);
+      .auth__photo {
+        flex: none;
+        height: 150px;
+        min-height: 0;
       }
 
       .auth__visual-inner {
-        max-width: 480px;
-        margin: 0 auto;
+        max-width: 520px;
+        margin: -22px auto 0;
+        padding: 0 20px 24px;
       }
 
       .auth__perks,
