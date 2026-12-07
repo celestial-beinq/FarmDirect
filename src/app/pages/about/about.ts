@@ -128,7 +128,7 @@ import { PhotoPipe } from '../../shared/pipes';
     <!-- Farmers -->
     <section class="section">
       <div class="container farmers">
-        <img [src]="img.farmfield | photo: 1000" alt="Farmland in Adamawa State, Nigeria" loading="lazy" />
+        <img [src]="img.farmfield | photo: 1000" alt="Young maize growing in rows beside a banana plantation" loading="lazy" />
         <div>
           <span class="eyebrow">For farmers</span>
           <h2>Grow honestly, and get paid fairly for it</h2>
