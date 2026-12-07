@@ -822,11 +822,12 @@
 .without li app-icon {
   display: grid;
   place-items: center;
+  flex: none;
   width: 26px;
   height: 26px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.14);
-  color: var(--white);
+  background: var(--white);
+  color: var(--green-900);
 }
 
 /* ---------- In season now ---------- */
