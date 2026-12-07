@@ -23,15 +23,9 @@ const CONTACT_EMAIL = 'hello@farmdirect.com';
           <span class="eyebrow">We’re here to help</span>
           <h2>Talk to the FarmDirect team</h2>
           <p class="info__lede">
-            Questions about an order, joining as a farmer or a livestock pool? Send us a message and
-            a real person will get back to you.
-          </p>
-          <p class="info__lede">
-            <strong>Something not right with your food?</strong> If anything you bought from us
-            looks, smells or tastes wrong, let us know below. We trace it to
-            the farm and follow it up. See our
-            <a routerLink="/real-food" class="info__link">Real Food Guide</a> for what to look out
-            for.
+            Questions about an order, joining as a farmer or a livestock pool? Message us. If
+            anything you bought seems off, report it here and see our
+            <a routerLink="/real-food" class="info__link">Real Food Guide</a>.
           </p>
 
           <ul class="info__cards">
