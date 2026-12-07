@@ -352,8 +352,8 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
       width: 30px;
       height: 30px;
       border-radius: 50%;
-      background: rgba(239, 68, 68, 0.18);
-      color: #fca5a5;
+      background: var(--white);
+      color: var(--green-900);
     }
 
     .rf-hero__cta {
@@ -710,11 +710,12 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
     .without li app-icon {
       display: grid;
       place-items: center;
+      flex: none;
       width: 26px;
       height: 26px;
       border-radius: 50%;
-      background: rgba(239, 68, 68, 0.2);
-      color: #fca5a5;
+      background: var(--white);
+      color: var(--green-900);
     }
 
     /* Seasons: full-photo cards with a floating white panel (same style as the produce cards) */
