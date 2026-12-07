@@ -790,8 +790,8 @@ import { PhotoPipe } from '../../shared/pipes';
       box-shadow:
         0 24px 60px -20px rgba(0, 0, 0, 0.45),
         inset 0 1px 0 rgba(255, 255, 255, 0.28);
-      backdrop-filter: blur(20px) saturate(150%);
-      -webkit-backdrop-filter: blur(20px) saturate(150%);
+      backdrop-filter: blur(8px) saturate(140%);
+      -webkit-backdrop-filter: blur(8px) saturate(140%);
     }
 
     .auth__kicker {
