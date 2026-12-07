@@ -4,6 +4,9 @@ import { IMAGES } from '../../core/data';
 import { Icon, IconName } from '../../shared/icon';
 import { PhotoPipe } from '../../shared/pipes';
 
+const FAQ_TOPICS = ['All', 'Ordering', 'Delivery', 'Food & safety', 'Livestock', 'Payments', 'Farmers'] as const;
+type FaqTopic = (typeof FAQ_TOPICS)[number];
+
 interface Step {
   icon: IconName;
   title: string;
@@ -772,13 +775,13 @@ export class HowItWorks {
   ];
 
   /* ---- FAQ: search, topic filter, one answer open at a time ---- */
-  protected readonly faqTopics = ['All', 'Ordering', 'Delivery', 'Food & safety', 'Livestock', 'Payments', 'Farmers'] as const;
+  protected readonly faqTopics = FAQ_TOPICS;
   protected readonly faqQuery = signal('');
-  protected readonly faqTopic = signal<(typeof this.faqTopics)[number]>('All');
+  protected readonly faqTopic = signal<FaqTopic>('All');
   /** The question whose answer is open (the first one starts open). */
   protected readonly openFaq = signal<string | null>(null);
 
-  protected readonly faqs: ReadonlyArray<{ q: string; a: string; topic: Exclude<(typeof this.faqTopics)[number], 'All'> }> = [
+  protected readonly faqs: ReadonlyArray<{ q: string; a: string; topic: Exclude<FaqTopic, 'All'> }> = [
     {
       topic: 'Ordering',
       q: 'When is the order cut-off?',
@@ -842,7 +845,7 @@ export class HowItWorks {
     );
   });
 
-  protected topicCount(topic: (typeof this.faqTopics)[number]): number {
+  protected topicCount(topic: FaqTopic): number {
     return topic === 'All' ? this.faqs.length : this.faqs.filter((f) => f.topic === topic).length;
   }
 
