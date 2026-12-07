@@ -14,10 +14,13 @@ import { PhotoPipe } from '../../shared/pipes';
   template: `
     <section class="auth">
       <!-- Brand panel -->
-      <aside
-        class="auth__visual"
-        [style.background-image]="'url(' + (img.harvestWide | photo: 1920) + ')'"
-      >
+      <aside class="auth__visual">
+        <div class="auth__photo">
+          <img
+            [src]="img.farmfield | photo: 1200"
+            alt="Young maize growing in rows beside a banana plantation"
+          />
+        </div>
         <div class="auth__visual-inner">
           <span class="auth__kicker">
             <app-icon name="leaf" [size]="16" />
