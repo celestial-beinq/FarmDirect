@@ -36,6 +36,7 @@ const local = (key: string) => `/images/${key}.jpg`;
 export const IMAGES = {
   // Scenes
   market: local('pepper-market'),
+  pepperHarvest: local('pepper-harvest'),
   fruitStall: local('fruit-stall'),
   vegSpread: local('veg-spread'),
   plantation: local('plantation'),
