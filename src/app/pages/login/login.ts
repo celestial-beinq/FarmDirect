@@ -746,47 +746,52 @@ import { PhotoPipe } from '../../shared/pipes';
     }
 
     /* ---------- Brand panel ---------- */
-    /* Photo on top (clear, no wash), text on a solid green base below. */
+    /* Full-bleed farm photo with the text in a frosted-glass card over it. */
     .auth__visual {
       position: relative;
       display: flex;
-      flex-direction: column;
+      align-items: flex-end;
+      justify-content: center;
+      padding: clamp(24px, 3.5vw, 56px);
       background: var(--green-900);
       color: var(--white);
       overflow: hidden;
     }
 
     .auth__photo {
-      position: relative;
-      flex: 1 1 auto;
-      min-height: 220px;
-      overflow: hidden;
+      position: absolute;
+      inset: 0;
     }
 
     .auth__photo img {
-      position: absolute;
-      inset: 0;
       width: 100%;
       height: 100%;
       object-fit: cover;
       object-position: center 18%;
     }
 
-    /* Only the bottom edge melts into the green, so the text never sits on the photo. */
+    /* A light shade at the bottom only, so the glass has something to frost. */
     .auth__photo::after {
       content: '';
       position: absolute;
-      inset: auto 0 0;
-      height: 45%;
-      background: linear-gradient(180deg, rgba(18, 40, 26, 0) 0%, var(--green-900) 100%);
+      inset: 0;
+      background: linear-gradient(180deg, rgba(10, 26, 16, 0) 35%, rgba(10, 26, 16, 0.35) 100%);
     }
 
     .auth__visual-inner {
       position: relative;
       width: 100%;
-      max-width: calc(500px + 2 * clamp(32px, 4vw, 72px));
-      margin: -28px auto 0;
-      padding: 0 clamp(32px, 4vw, 72px) clamp(32px, 4vw, 56px);
+      max-width: 560px;
+      padding: clamp(24px, 2.6vw, 36px);
+      border-radius: 24px;
+      background: linear-gradient(160deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.06) 100%),
+        rgba(14, 34, 22, 0.38);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      box-shadow:
+        0 24px 60px -20px rgba(0, 0, 0, 0.45),
+        inset 0 1px 0 rgba(255, 255, 255, 0.28);
+      backdrop-filter: blur(20px) saturate(150%);
+      -webkit-backdrop-filter: blur(20px) saturate(150%);
     }
 
     .auth__kicker {
@@ -854,10 +859,9 @@ import { PhotoPipe } from '../../shared/pipes';
     .auth__quote {
       margin: 0;
       padding: 16px 20px;
-      border-radius: var(--radius);
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      backdrop-filter: blur(6px);
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.18);
     }
 
     .auth__quote blockquote {
@@ -1807,7 +1811,7 @@ import { PhotoPipe } from '../../shared/pipes';
       }
 
       .auth__visual-inner {
-        max-width: calc(580px + 2 * 72px);
+        max-width: 640px;
       }
 
       .auth__visual h2 {
@@ -1824,8 +1828,12 @@ import { PhotoPipe } from '../../shared/pipes';
         grid-template-columns: minmax(0, 1fr) minmax(440px, 490px);
       }
 
+      .auth__visual {
+        padding: 24px;
+      }
+
       .auth__visual-inner {
-        padding: 0 24px 28px;
+        padding: 24px;
       }
 
       .auth__main {
@@ -1857,16 +1865,15 @@ import { PhotoPipe } from '../../shared/pipes';
         text-align: center;
       }
 
-      .auth__photo {
-        flex: none;
-        height: 150px;
-        min-height: 0;
+      .auth__visual {
+        padding: 72px 16px 18px;
       }
 
       .auth__visual-inner {
         max-width: 520px;
-        margin: -22px auto 0;
-        padding: 0 20px 24px;
+        margin: 0 auto;
+        padding: 16px 20px 20px;
+        border-radius: 20px;
       }
 
       .auth__perks,
