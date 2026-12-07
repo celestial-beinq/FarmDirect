@@ -19,7 +19,7 @@ import {
 } from '../_shared/pricing.ts';
 import {
   HttpError,
-  SITE_URL,
+  returnSiteUrl,
   adminClient,
   isUuid,
   json,
@@ -86,7 +86,9 @@ serve(async (req) => {
   const admin = adminClient();
   await rateLimit(admin, `checkout:${user.id}`, 10, 60);
 
-  if (!/^https?:\/\/.+/.test(SITE_URL)) {
+  // Where Paystack sends the buyer back: the site they're paying from.
+  const siteUrl = returnSiteUrl(req);
+  if (!/^https?:\/\/.+/.test(siteUrl)) {
     throw new Error('SITE_URL secret must be configured with an http(s) URL.');
   }
 
@@ -349,7 +351,7 @@ serve(async (req) => {
       amount: total * 100,
       currency: 'NGN',
       reference,
-      callback_url: `${SITE_URL}/payment/callback`,
+      callback_url: `${siteUrl}/payment/callback`,
     }),
   });
   const result = await response.json().catch(() => null);
