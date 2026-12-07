@@ -4,7 +4,7 @@ import { sanitizeEmail, sanitizeText } from '../../core/sanitizer';
 import { Icon } from '../../shared/icon';
 
 /** Where contact-form messages are addressed. Keep in sync with the footer. */
-const CONTACT_EMAIL = 'hello@farmdirect.example';
+const CONTACT_EMAIL = 'hello@farmdirect.com';
 
 
 @Component({
