@@ -138,15 +138,77 @@ interface Step {
           <span class="eyebrow">Questions</span>
           <h2>Frequently asked questions</h2>
         </div>
+        <div class="faq__tools">
+          <label class="faq__search">
+            <app-icon name="search" [size]="18" />
+            <span class="faq__sr">Search questions</span>
+            <input
+              type="search"
+              placeholder="Search questions, e.g. delivery, carbide, refund"
+              [value]="faqQuery()"
+              (input)="faqQuery.set($any($event.target).value)"
+            />
+            @if (faqQuery()) {
+              <button type="button" class="faq__clear" aria-label="Clear search" (click)="faqQuery.set('')">
+                <app-icon name="close" [size]="16" />
+              </button>
+            }
+          </label>
+
+          <div class="faq__topics" role="group" aria-label="Filter questions by topic">
+            @for (t of faqTopics; track t) {
+              <button
+                type="button"
+                class="faq__topic"
+                [class.is-active]="faqTopic() === t"
+                [attr.aria-pressed]="faqTopic() === t"
+                (click)="faqTopic.set(t)"
+              >
+                {{ t }}
+                <span class="faq__count">{{ topicCount(t) }}</span>
+              </button>
+            }
+          </div>
+        </div>
+
         <div class="faq__list">
-          @for (item of faqs; track item.q) {
-            <details>
-              <summary>
-                {{ item.q }}
-                <app-icon name="plus" [size]="18" />
-              </summary>
-              <p>{{ item.a }}</p>
-            </details>
+          @for (item of visibleFaqs(); track item.q; let i = $index) {
+            <div class="faq__item" [class.is-open]="openFaq() === item.q">
+              <h3 class="faq__heading">
+                <button
+                  type="button"
+                  class="faq__q"
+                  [id]="'faq-q-' + i"
+                  [attr.aria-expanded]="openFaq() === item.q"
+                  [attr.aria-controls]="'faq-a-' + i"
+                  (click)="toggleFaq(item.q)"
+                >
+                  <span class="faq__text">{{ item.q }}</span>
+                  <span class="faq__icon" aria-hidden="true"><app-icon name="plus" [size]="16" /></span>
+                </button>
+              </h3>
+              <div
+                class="faq__a"
+                role="region"
+                [id]="'faq-a-' + i"
+                [attr.aria-labelledby]="'faq-q-' + i"
+                [attr.aria-hidden]="openFaq() !== item.q"
+              >
+                <div class="faq__a-inner">
+                  <p>{{ item.a }}</p>
+                  <span class="faq__tag">{{ item.topic }}</span>
+                </div>
+              </div>
+            </div>
+          } @empty {
+            <div class="faq__empty">
+              <strong>No questions match “{{ faqQuery() }}”.</strong>
+              <p>
+                Try another word,
+                <button type="button" class="faq__link" (click)="resetFaq()">show all questions</button>,
+                or <a routerLink="/contact">ask us directly</a>.
+              </p>
+            </div>
           }
         </div>
         <p class="faq__more">
