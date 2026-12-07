@@ -30,6 +30,16 @@ function isAllowedOrigin(origin: string): boolean {
 /** The site's own address, used for the payment return link. */
 export const SITE_URL = (Deno.env.get('SITE_URL') ?? ALLOWED_ORIGINS[0] ?? '').replace(/\/$/, '');
 
+/**
+ * The site address to send the buyer back to after paying: the address they
+ * are actually using (when it is one of ALLOWED_ORIGINS), otherwise SITE_URL.
+ * This lets the live site and local development both take payments.
+ */
+export function returnSiteUrl(req: Request): string {
+  const origin = (req.headers.get('origin') ?? '').replace(/\/$/, '');
+  return origin && ALLOWED_ORIGINS.includes(origin) ? origin : SITE_URL;
+}
+
 /** Only our own website may call these functions from a browser. */
 export function corsHeaders(req: Request): Record<string, string> {
   const origin = (req.headers.get('origin') ?? '').replace(/\/$/, '');
