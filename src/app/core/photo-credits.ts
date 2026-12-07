@@ -523,5 +523,13 @@ export const PHOTO_CREDITS: PhotoCredit[] = [
     "licence": "FarmDirect media",
     "licenceUrl": "",
     "source": ""
+  },
+  {
+    "file": "/images/pepper-seller.jpg",
+    "title": "Market trader selling bowls of fresh red peppers",
+    "author": "FarmDirect",
+    "licence": "FarmDirect media",
+    "licenceUrl": "",
+    "source": ""
   }
 ];
