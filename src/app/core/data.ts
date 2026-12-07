@@ -46,6 +46,7 @@ export const IMAGES = {
   vegmarket: local('vegmarket'),
   /** Unsplash: harvest workers in a field. */
   farmer: '1605000797499-95a51c5269ae',
+  farmerVerify: local('farmer-check'),
   farmfield: local('farmfield'),
   harvestbasket: local('harvestbasket'),
   herder: local('herder'),
