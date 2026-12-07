@@ -14,11 +14,11 @@ export interface PhotoCredit {
 export const PHOTO_CREDITS: PhotoCredit[] = [
   {
     "file": "/images/ugu.jpg",
-    "title": "Fresh ugu leaves displayed at market stall",
-    "author": "TopmanJnr1",
-    "licence": "CC BY-SA 4.0",
-    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Fresh_ugu_leaves_displayed_at_market_stall.jpg"
+    "title": "Fresh Ugu Leaves (Fluted Pumpkin)",
+    "author": "FarmDirect",
+    "licence": "FarmDirect media",
+    "licenceUrl": "",
+    "source": ""
   },
   {
     "file": "/images/ewedu.jpg",
@@ -461,14 +461,6 @@ export const PHOTO_CREDITS: PhotoCredit[] = [
     "source": "https://commons.wikimedia.org/wiki/File:Brown_Beans_at_Bakin_Dogo_Market_Kaduna_North.jpg"
   },
   {
-    "file": "/images/farmfield.jpg",
-    "title": "Landscape and Farmland Adamawa State Nigeria",
-    "author": "Ifeatu Nnaobi",
-    "licence": "CC BY-SA 4.0",
-    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Landscape_and_Farmland_Adamawa_State_Nigeria.jpg"
-  },
-  {
     "file": "/images/herder.jpg",
     "title": "Flock of cows with a Herdsmen",
     "author": "Audu king",
@@ -515,5 +507,21 @@ export const PHOTO_CREDITS: PhotoCredit[] = [
     "licence": "CC BY-SA 4.0",
     "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
     "source": "https://commons.wikimedia.org/wiki/File:Cultivated_farmland_in_Nigeria.jpg"
+  },
+  {
+    "file": "/images/pepper-harvest.jpg",
+    "title": "Fresh bell pepper harvest in the field",
+    "author": "FarmDirect",
+    "licence": "FarmDirect media",
+    "licenceUrl": "",
+    "source": ""
+  },
+  {
+    "file": "/images/farmer-check.jpg",
+    "title": "Farmer inspecting freshly harvested green bell peppers",
+    "author": "FarmDirect",
+    "licence": "FarmDirect media",
+    "licenceUrl": "",
+    "source": ""
   }
 ];
