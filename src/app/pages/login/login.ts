@@ -769,7 +769,7 @@ import { PhotoPipe } from '../../shared/pipes';
       width: 100%;
       height: 100%;
       object-fit: cover;
-      object-position: center 38%;
+      object-position: center 18%;
     }
 
     /* Only the bottom edge melts into the green, so the text never sits on the photo. */
