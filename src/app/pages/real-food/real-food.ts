@@ -237,7 +237,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
     <!-- CTA -->
     <section class="section">
       <div class="container cta">
-        <img [src]="img.vegmarket | photo: 900" alt="" loading="lazy" />
+        <img [src]="img.pepperSeller | photo: 900" alt="Trader selling bowls of fresh red peppers at a Nigerian market" loading="lazy" />
         <div>
           <h2>Ready to eat real food?</h2>
           <p>
@@ -961,8 +961,9 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 
     .cta img {
       width: 100%;
-      aspect-ratio: 16 / 10;
+      aspect-ratio: 4 / 3;
       object-fit: cover;
+      object-position: center 20%;
       border-radius: var(--radius-lg);
     }
 
