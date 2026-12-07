@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, computed, effect, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { IMAGES } from '../../core/data';
 import { Icon, IconName } from '../../shared/icon';
@@ -566,46 +566,99 @@ export class HowItWorks {
     },
   ];
 
-  protected readonly faqs = [
+  /* ---- FAQ: search, topic filter, one answer open at a time ---- */
+  protected readonly faqTopics = ['All', 'Ordering', 'Delivery', 'Food & safety', 'Livestock', 'Payments', 'Farmers'] as const;
+  protected readonly faqQuery = signal('');
+  protected readonly faqTopic = signal<(typeof this.faqTopics)[number]>('All');
+  /** The question whose answer is open (the first one starts open). */
+  protected readonly openFaq = signal<string | null>(null);
+
+  protected readonly faqs: ReadonlyArray<{ q: string; a: string; topic: Exclude<(typeof this.faqTopics)[number], 'All'> }> = [
     {
+      topic: 'Ordering',
       q: 'When is the order cut-off?',
       a: 'Orders close every Thursday at midnight. Anything ordered after that joins the following week’s batch for the next Sunday delivery.',
     },
     {
+      topic: 'Delivery',
       q: 'Where do you deliver?',
-      a: 'We currently deliver across Lagos and are expanding to more cities. Enter your address at checkout to confirm delivery to your area.',
+      a: 'We deliver across Nigeria. Each farm delivers its own order and sets a delivery fee based on how far you are: the same state, the same region, or another region. You see every fee in your basket before you pay.',
     },
     {
+      topic: 'Food & safety',
       q: 'How do I know the produce is genuine?',
       a: 'Every farmer goes through verification before listing, and every item shows its farm region. Produce is harvested only after you order, so it is never forced-ripened or stored for weeks.',
     },
     {
+      topic: 'Food & safety',
       q: 'Do your farmers use carbide, Sniper or dyes?',
       a: 'No. Every farm agrees not to ripen fruit with calcium carbide, not to treat stored food with dichlorvos (Sniper) or other insecticides, and not to colour food with dyes. Farms that break these rules are suspended. Our Real Food Guide explains how to spot these at the market too.',
     },
     {
+      topic: 'Food & safety',
       q: 'Is your food genetically modified?',
       a: 'Farms declare the seed they plant, and we list local and heritage varieties. If you want to know a particular item’s seed source, ask us and we will check with the farm.',
     },
     {
+      topic: 'Livestock',
       q: 'Is the livestock given drugs or steroids?',
       a: 'Our animals are raised on pasture by verified pastoralists and checked by a vet before sale. We do not accept animals fattened with steroids.',
     },
     {
+      topic: 'Ordering',
       q: 'What if something arrives that is not right?',
       a: 'Tell us within 24 hours of delivery with a photo, from your account or the contact page. We will replace it or refund you, and we follow it up with the farm.',
     },
     {
+      topic: 'Livestock',
       q: 'How do livestock pools work?',
       a: 'Several families each pay for a share of one animal. When the pool is fully funded, the animal is processed, portioned per share and delivered. If a pool does not fill, contributions are returned.',
     },
     {
+      topic: 'Payments',
       q: 'How do I pay?',
-      a: 'Payments are handled securely online at checkout. You will get a confirmation as soon as your payment is received.',
+      a: 'You pay securely online with Paystack (card, bank transfer or USSD). You are charged exactly the total shown in your basket: your items plus each farm’s delivery fee. You get a confirmation email as soon as your payment goes through.',
     },
     {
+      topic: 'Farmers',
       q: 'I am a farmer. How much does it cost to sell?',
-      a: 'Creating a farmer account and listing produce is free. Contact our team for details on fees per completed order.',
+      a: 'Creating a farmer account and listing produce is free. You set your own prices, discounts and delivery fees from your dashboard. Contact our team for details on fees per completed order.',
     },
   ];
+
+  /** Questions matching the chosen topic and the search words (in the question or answer). */
+  protected readonly visibleFaqs = computed(() => {
+    const topic = this.faqTopic();
+    const words = this.faqQuery().toLowerCase().split(/\s+/).filter(Boolean);
+    return this.faqs.filter(
+      (f) =>
+        (topic === 'All' || f.topic === topic) &&
+        words.every((w) => `${f.q} ${f.a} ${f.topic}`.toLowerCase().includes(w)),
+    );
+  });
+
+  protected topicCount(topic: (typeof this.faqTopics)[number]): number {
+    return topic === 'All' ? this.faqs.length : this.faqs.filter((f) => f.topic === topic).length;
+  }
+
+  protected toggleFaq(q: string): void {
+    this.openFaq.update((open) => (open === q ? null : q));
+  }
+
+  protected resetFaq(): void {
+    this.faqQuery.set('');
+    this.faqTopic.set('All');
+  }
+
+  constructor() {
+    this.openFaq.set(this.faqs[0].q);
+    // When the list is filtered down, open the first match so an answer is always in view.
+    effect(() => {
+      const visible = this.visibleFaqs();
+      const open = untracked(() => this.openFaq());
+      if (visible.length && !visible.some((f) => f.q === open) && (this.faqQuery() || this.faqTopic() !== 'All')) {
+        this.openFaq.set(visible[0].q);
+      }
+    });
+  }
 }
