@@ -324,7 +324,14 @@ import { PhotoPipe } from '../../shared/pipes';
     }
 
     .standards__card li app-icon {
-      color: #fca5a5;
+      display: grid;
+      place-items: center;
+      flex: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--white);
+      color: var(--green-900);
     }
 
     .standards__link {
