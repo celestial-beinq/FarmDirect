@@ -54,21 +54,13 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
           </div>
         </div>
 
-        <!-- Photo collage -->
+        <!-- Hero photo -->
         <div class="rf-hero__media">
-          <figure class="rf-hero__photo rf-hero__photo--main">
+          <figure class="rf-hero__photo">
             <img
-              [src]="img.market | photo: 900"
-              alt="A basket of fresh ata rodo peppers at a Nigerian market"
+              [src]="img.pepperHarvest | photo: 1000"
+              alt="Farmer harvesting fresh colourful bell peppers into woven baskets in the field"
             />
-          </figure>
-          <figure class="rf-hero__photo">
-            <img [src]="img.mango | photo: 600" alt="A bowl of ripe golden mangoes" />
-            <figcaption>Left on the tree to ripen</figcaption>
-          </figure>
-          <figure class="rf-hero__photo">
-            <img [src]="img.palmoil | photo: 600" alt="Red palm oil on sale at a market in Kaduna" />
-            <figcaption>Palm oil, nothing added</figcaption>
           </figure>
 
           <div class="rf-hero__badge" aria-hidden="true">
@@ -156,7 +148,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
             We don't buy from markets or middlemen. Every listing comes from a named farm that has
             passed these checks, and you can see the farm and region on every product.
           </p>
-          <img [src]="img.farmer | photo: 900" alt="Farm workers harvesting a green field, one carrying a crate of produce" loading="lazy" />
+          <img [src]="img.farmerVerify | photo: 900" alt="Farmer in a straw hat inspecting freshly harvested green bell peppers in the field" loading="lazy" />
         </div>
         <ol class="verify__steps">
           @for (step of verify; track step.title; let i = $index) {
@@ -220,11 +212,21 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
                 </div>
                 <h3 class="season__title">{{ s.name }}</h3>
                 <p class="season__note">{{ s.note }}</p>
-                <ul class="season__foods" [attr.aria-label]="'Peak harvest in ' + s.name">
-                  @for (food of s.foods; track food) {
-                    <li>{{ food }}</li>
-                  }
-                </ul>
+                <div class="season__foods-marquee">
+                  <div class="season__foods-track">
+                    @for (pass of [0, 1]; track pass) {
+                      <ul
+                        class="season__foods"
+                        [attr.aria-label]="pass === 0 ? 'Peak harvest in ' + s.name : null"
+                        [attr.aria-hidden]="pass === 1 ? 'true' : null"
+                      >
+                        @for (food of s.foods; track food) {
+                          <li>{{ food }}</li>
+                        }
+                      </ul>
+                    }
+                  </div>
+                </div>
               </div>
             </article>
           }
@@ -371,46 +373,26 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
       border-color: var(--white);
     }
 
-    /* Collage: one tall photo and two stacked ones. */
+    /* Single hero photo with floating trust badge */
     .rf-hero__media {
       position: relative;
-      display: grid;
-      grid-template-columns: 1.25fr 1fr;
-      grid-template-rows: 1fr 1fr;
-      gap: 14px;
-      height: 520px;
+      height: 500px;
     }
 
     .rf-hero__photo {
       position: relative;
+      width: 100%;
+      height: 100%;
       margin: 0;
       overflow: hidden;
       border-radius: var(--radius-lg);
       background: var(--green-800);
     }
 
-    .rf-hero__photo--main {
-      grid-row: 1 / -1;
-    }
-
     .rf-hero__photo img {
       width: 100%;
       height: 100%;
       object-fit: cover;
-    }
-
-    .rf-hero__photo figcaption {
-      position: absolute;
-      left: 10px;
-      bottom: 10px;
-      display: inline-flex;
-      padding: 5px 10px;
-      border-radius: 999px;
-      background: rgba(18, 40, 26, 0.78);
-      backdrop-filter: blur(4px);
-      font-size: 0.75rem;
-      font-weight: 600;
-      color: var(--white);
     }
 
     .rf-hero__badge {
@@ -617,8 +599,9 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 
     .verify__intro img {
       width: 100%;
-      aspect-ratio: 4 / 3;
+      aspect-ratio: 1;
       object-fit: cover;
+      object-position: center 25%;
       border-radius: var(--radius-lg);
     }
 
@@ -729,7 +712,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
       display: flex;
       flex-direction: column;
       justify-content: flex-end;
-      min-height: 440px;
+      min-height: 300px;
       padding: 8px;
       border-radius: 18px;
       overflow: hidden;
@@ -826,7 +809,8 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
     .season__card {
       position: relative;
       z-index: 2;
-      padding: 12px 14px 14px;
+      min-width: 0;
+      padding: 10px 12px 12px;
       border-radius: 12px;
       background: rgba(255, 255, 255, 0.97);
       border: 1px solid rgba(255, 255, 255, 0.85);
@@ -872,9 +856,9 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
     }
 
     .season__note {
-      margin: 0 0 10px;
+      margin: 0 0 8px;
       font-size: 0.8rem;
-      line-height: 1.45;
+      line-height: 1.42;
       color: #4b5563;
       display: -webkit-box;
       -webkit-line-clamp: 2;
@@ -882,28 +866,89 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
       overflow: hidden;
     }
 
+    .season__foods-marquee {
+      overflow: hidden;
+      min-width: 0;
+      padding-top: 7px;
+      border-top: 1px solid rgba(0, 0, 0, 0.07);
+      -webkit-mask-image: linear-gradient(
+        90deg,
+        transparent,
+        #000 10px,
+        #000 calc(100% - 10px),
+        transparent
+      );
+      mask-image: linear-gradient(
+        90deg,
+        transparent,
+        #000 10px,
+        #000 calc(100% - 10px),
+        transparent
+      );
+    }
+
+    .season__foods-track {
+      display: flex;
+      width: max-content;
+      animation: season-foods-scroll 18s linear infinite;
+    }
+
+    .season:hover .season__foods-track,
+    .season:focus-within .season__foods-track {
+      animation-play-state: paused;
+    }
+
+    @keyframes season-foods-scroll {
+      to {
+        transform: translateX(-50%);
+      }
+    }
+
     .season__foods {
       display: flex;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
+      flex: none;
       gap: 4px;
       margin: 0;
-      padding: 8px 0 0;
+      padding: 0 4px 0 0;
       list-style: none;
-      border-top: 1px solid rgba(0, 0, 0, 0.07);
     }
 
     .season__foods li {
-      padding: 2px 7px;
+      flex: none;
+      white-space: nowrap;
+      padding: 2px 6px;
       border-radius: 6px;
       background: #f1f5f0;
       color: #374151;
-      font-size: 0.68rem;
+      font-size: 0.66rem;
       font-weight: 600;
     }
 
     .season.is-now .season__foods li {
       background: #ecfccb;
       color: #365314;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .season__foods-marquee {
+        overflow-x: auto;
+        scrollbar-width: none;
+        -webkit-mask-image: none;
+        mask-image: none;
+      }
+
+      .season__foods-marquee::-webkit-scrollbar {
+        display: none;
+      }
+
+      .season__foods-track {
+        animation: none;
+      }
+
+      .season__foods[aria-hidden='true'] {
+        display: none;
+      }
     }
 
     /* CTA */
@@ -966,19 +1011,18 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 
     @media (max-width: 560px) {
       .rf-hero__media {
-        grid-template-columns: 1fr 1fr;
-        grid-template-rows: 220px 130px;
+        display: grid;
+        gap: 12px;
         height: auto;
       }
 
-      .rf-hero__photo--main {
-        grid-row: auto;
-        grid-column: 1 / -1;
+      .rf-hero__photo {
+        aspect-ratio: 4 / 3;
+        height: auto;
       }
 
       .rf-hero__badge {
         position: static;
-        grid-column: 1 / -1;
       }
 
       .concerns,
