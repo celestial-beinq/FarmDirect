@@ -44,6 +44,7 @@ export const IMAGES = {
   beef: local('beef'),
   pineapple: local('pineapple'),
   vegmarket: local('vegmarket'),
+  pepperSeller: local('pepper-seller'),
   /** Unsplash: harvest workers in a field. */
   farmer: '1605000797499-95a51c5269ae',
   farmerVerify: local('farmer-check'),
