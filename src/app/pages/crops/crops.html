@@ -5,10 +5,23 @@
 
 <div class="trust">
   <div class="container trust__inner">
-    @for (point of trust; track point.text) {
-      <span><app-icon [name]="point.icon" [size]="18" /> {{ point.text }}</span>
-    }
-    <a routerLink="/real-food">Why it matters <app-icon name="arrow-right" [size]="14" /></a>
+    <!-- On phones this row scrolls like a marquee; the second pass makes the loop seamless. -->
+    <div class="trust__track">
+      @for (pass of [0, 1]; track pass) {
+        @for (point of trust; track point.text) {
+          <span [class.trust__dup]="pass === 1" [attr.aria-hidden]="pass === 1 ? 'true' : null">
+            <app-icon [name]="point.icon" [size]="18" /> {{ point.text }}
+          </span>
+        }
+        <a
+          routerLink="/real-food"
+          [class.trust__dup]="pass === 1"
+          [attr.aria-hidden]="pass === 1 ? 'true' : null"
+          [attr.tabindex]="pass === 1 ? -1 : null"
+          >Why it matters <app-icon name="arrow-right" [size]="14"
+        /></a>
+      }
+    </div>
   </div>
 </div>
 
