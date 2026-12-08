@@ -795,11 +795,6 @@
 }
 
 .trust__inner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 10px 28px;
   padding-top: 14px;
   padding-bottom: 14px;
   font-size: 0.88rem;
@@ -807,52 +802,103 @@
   color: var(--green-800);
 }
 
-.trust__inner span,
-.trust__inner a {
+.trust__track {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 28px;
+}
+
+.trust__track span,
+.trust__track a {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   white-space: nowrap;
 }
 
-.trust__inner a {
+.trust__track a {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
+/* The loop copies are only needed for the phone marquee. */
+.trust__dup {
+  display: none !important;
+}
+
+/* Phones: the pills scroll sideways on their own, like a marquee. */
 @media (max-width: 760px) {
   .trust__inner {
+    padding: 10px 0;
+    overflow: hidden;
+    font-size: 0.8rem;
+    /* Soft fade at both edges so pills glide in and out. */
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 24px, #000 calc(100% - 24px), transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, #000 24px, #000 calc(100% - 24px), transparent 100%);
+  }
+
+  .trust__track {
     flex-wrap: nowrap;
     justify-content: flex-start;
     gap: 8px;
-    padding-top: 10px;
-    padding-bottom: 10px;
-    overflow-x: auto;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-    scroll-snap-type: x proximity;
-    font-size: 0.8rem;
+    width: max-content;
+    animation: trust-marquee 22s linear infinite;
   }
 
-  .trust__inner::-webkit-scrollbar {
-    display: none;
+  /* Hold still while someone is touching it, so the link can be tapped. */
+  .trust__inner:hover .trust__track,
+  .trust__inner:active .trust__track,
+  .trust__inner:focus-within .trust__track {
+    animation-play-state: paused;
   }
 
-  .trust__inner span,
-  .trust__inner a {
+  .trust__track span,
+  .trust__track a {
     flex-shrink: 0;
     padding: 6px 12px;
     border-radius: 999px;
     background: rgba(255, 255, 255, 0.55);
     border: 1px solid rgba(27, 58, 38, 0.12);
-    scroll-snap-align: start;
   }
 
-  .trust__inner a {
+  .trust__track a {
     background: var(--green-900);
     border-color: var(--green-900);
     color: var(--white);
     text-decoration: none;
+  }
+
+  .trust__dup {
+    display: inline-flex !important;
+  }
+}
+
+/* Moves exactly one pass (5 pills + 5 gaps) so the copy lines up seamlessly. */
+@keyframes trust-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(calc(-50% - 4px));
+  }
+}
+
+@media (max-width: 760px) and (prefers-reduced-motion: reduce) {
+  .trust__inner {
+    overflow-x: auto;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .trust__track {
+    animation: none;
+    padding: 0 16px;
+  }
+
+  .trust__dup {
+    display: none !important;
   }
 }
 

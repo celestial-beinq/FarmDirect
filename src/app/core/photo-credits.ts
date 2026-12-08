@@ -69,14 +69,6 @@ export const PHOTO_CREDITS: PhotoCredit[] = [
     "source": "https://commons.wikimedia.org/wiki/File:Carrots_in_Monday_Market_Kaduna_South.jpg"
   },
   {
-    "file": "/images/gardenegg.jpg",
-    "title": "Garden Egg (Fresh)",
-    "author": "Aderiqueza",
-    "licence": "CC BY-SA 4.0",
-    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
-    "source": "https://commons.wikimedia.org/wiki/File:Garden_Egg(Fresh).jpg"
-  },
-  {
     "file": "/images/vegmarket.jpg",
     "title": "A Vegetable Seller at bakin dogo's market, Kaduna State",
     "author": "Zmu'az4Z",
