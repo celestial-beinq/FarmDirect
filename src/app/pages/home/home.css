@@ -35,6 +35,28 @@
   margin-top: 26px;
 }
 
+/* Phones: tighter, so the headline, buttons and photos fit on the first screen. */
+@media (max-width: 560px) {
+  .hero {
+    padding: 24px 0 40px;
+  }
+
+  .hero h1 {
+    margin-top: 16px;
+    font-size: 2rem;
+    line-height: 1.15;
+  }
+
+  .hero__lead {
+    margin-top: 14px;
+    font-size: 1rem;
+  }
+
+  .hero__cta {
+    margin-top: 22px;
+  }
+}
+
 .hero__frame {
   margin-top: 44px;
   padding: 10px;
@@ -66,6 +88,7 @@
 @media (max-width: 560px) {
   .hero__frame {
     overflow: hidden;
+    margin-top: 32px;
   }
 
   .hero__track {
@@ -80,6 +103,9 @@
     width: 62vw;
     max-width: 260px;
     aspect-ratio: 4 / 3;
+    /* The marquee is the motion here: skip the fade-in so no photo is ever caught half-shown. */
+    opacity: 1 !important;
+    transform: none !important;
   }
 
   .hero__dup {
