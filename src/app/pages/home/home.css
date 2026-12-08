@@ -54,9 +54,15 @@
   border: 2px solid var(--white);
 }
 
+/* Phones: one photo per row, wide enough to actually see each one. */
 @media (max-width: 560px) {
+  .hero__frame {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
   .hero__frame img {
-    aspect-ratio: 3 / 4;
+    aspect-ratio: 16 / 10;
   }
 }
 
