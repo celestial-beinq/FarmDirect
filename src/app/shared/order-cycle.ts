@@ -77,6 +77,13 @@ interface CycleInfo {
       display: block;
     }
 
+    /* Phones: hidden, so the page starts with the logo and header. */
+    @media (max-width: 560px) {
+      :host {
+        display: none;
+      }
+    }
+
     .cycle-banner {
       --cycle-bg: #193821;
       display: flex;
