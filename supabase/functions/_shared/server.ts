@@ -74,9 +74,27 @@ export class HttpError extends Error {
   }
 }
 
+/** Reads the server-only secret key from `SUPABASE_SECRET_KEYS`, falling back to legacy `SUPABASE_SERVICE_ROLE_KEY`. */
+function secretKey(): string {
+  const raw = Deno.env.get('SUPABASE_SECRET_KEYS');
+  if (raw) {
+    try {
+      const keys = JSON.parse(raw) as Record<string, unknown>;
+      const value =
+        typeof keys?.['default'] === 'string' && keys['default']
+          ? keys['default']
+          : Object.values(keys ?? {}).find((v): v is string => typeof v === 'string' && v.length > 0);
+      if (value) return value;
+    } catch {
+      if (raw.startsWith('sb_secret_')) return raw;
+    }
+  }
+  return requireEnv('SUPABASE_SERVICE_ROLE_KEY');
+}
+
 /** Full-access client. Bypasses RLS, so use it only after checking the caller. */
 export function adminClient(): SupabaseClient {
-  return createClient(requireEnv('SUPABASE_URL'), requireEnv('SUPABASE_SERVICE_ROLE_KEY'), {
+  return createClient(requireEnv('SUPABASE_URL'), secretKey(), {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }
