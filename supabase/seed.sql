@@ -91,7 +91,7 @@ values
    array['Feeds a family of 5 for a week', 'Save 15% vs single items', 'Harvested Thursday']::text[], 'live'),
 
   -- Fruits
-  ('00000000-0000-4000-8000-000000000004', 'crop', 'Sweet Benue Mangoes (Peter & Julie)', 'Fruits', 1500, 'kg',
+  ('00000000-0000-4000-8000-000000000004', 'crop', 'Sweet Benue Mangoes', 'Fruits', 1500, 'kg',
    'Rich, golden, fiberless sweet mangoes tree-ripened in Benue orchards. Guaranteed zero calcium carbide — pure, intense tropical fruit nectar.',
    '/images/mango.jpg', array['/images/mango.jpg']::text[],
    array['In Season', 'Tree Ripened', 'Carbide Free']::text[],

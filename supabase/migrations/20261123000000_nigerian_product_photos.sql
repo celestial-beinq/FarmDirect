@@ -18,7 +18,7 @@ from (values
   ('Crunchy Jos Carrots & Cabbage', '/images/carrots.jpg', array['/images/carrots.jpg']::text[]),
   ('Green Garden Egg (Anara) Basket', '/images/gardenegg.jpg', array['/images/gardenegg.jpg']::text[]),
   ('Weekly Nigerian Soup Basket', '/images/vegmarket.jpg', array['/images/vegmarket.jpg', '/images/ugu.jpg']::text[]),
-  ('Sweet Benue Mangoes (Peter & Julie)', '/images/mango.jpg', array['/images/mango.jpg']::text[]),
+  ('Sweet Benue Mangoes', '/images/mango.jpg', array['/images/mango.jpg']::text[]),
   ('Ripe Sweet Plantains (Dodo Bunches)', '/images/plantain.jpg', array['/images/plantain.jpg']::text[]),
   ('Green Unripe Cooking Plantains', '/images/greenplantain.jpg', array['/images/greenplantain.jpg']::text[]),
   ('Sugarloaf Honey Pineapple', '/images/pineapple.jpg', array['/images/pineapple.jpg']::text[]),
