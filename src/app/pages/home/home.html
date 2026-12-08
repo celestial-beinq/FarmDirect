@@ -17,9 +17,15 @@
     </div>
 
     <div class="hero__frame">
-      <img reveal-item="scale" [src]="img.market | photo: 700" alt="A basket of fresh ata rodo peppers at a Nigerian market" />
-      <img reveal-item="scale" [src]="img.fruitStall | photo: 700" alt="A market stall stacked with fresh fruit" />
-      <img reveal-item="scale" [src]="img.cattle | photo: 700" alt="Healthy cattle grazing on open pasture" />
+      <!-- On phones the row scrolls like a marquee; the second set makes the loop seamless. -->
+      <div class="hero__track">
+        <img reveal-item="scale" [src]="img.market | photo: 700" alt="A basket of fresh ata rodo peppers at a Nigerian market" />
+        <img reveal-item="scale" [src]="img.fruitStall | photo: 700" alt="A market stall stacked with fresh fruit" />
+        <img reveal-item="scale" [src]="img.cattle | photo: 700" alt="Healthy cattle grazing on open pasture" />
+        <img class="hero__dup" aria-hidden="true" [src]="img.market | photo: 700" alt="" />
+        <img class="hero__dup" aria-hidden="true" [src]="img.fruitStall | photo: 700" alt="" />
+        <img class="hero__dup" aria-hidden="true" [src]="img.cattle | photo: 700" alt="" />
+      </div>
     </div>
   </div>
 </section>

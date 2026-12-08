@@ -36,9 +36,6 @@
 }
 
 .hero__frame {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
   margin-top: 44px;
   padding: 10px;
   border-radius: var(--radius-lg);
@@ -46,7 +43,13 @@
   box-shadow: 6px 8px 0 var(--green-900);
 }
 
-.hero__frame img {
+.hero__track {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.hero__track img {
   width: 100%;
   aspect-ratio: 4 / 3;
   object-fit: cover;
@@ -54,15 +57,63 @@
   border: 2px solid var(--white);
 }
 
-/* Phones: one photo per row, wide enough to actually see each one. */
+/* The loop copies are only needed for the phone marquee. */
+.hero__dup {
+  display: none;
+}
+
+/* Phones: one row that scrolls sideways like a marquee. */
 @media (max-width: 560px) {
   .hero__frame {
-    grid-template-columns: 1fr;
-    gap: 10px;
+    overflow: hidden;
   }
 
-  .hero__frame img {
-    aspect-ratio: 16 / 10;
+  .hero__track {
+    display: flex;
+    width: max-content;
+    gap: 8px;
+    animation: hero-marquee 18s linear infinite;
+  }
+
+  .hero__track img {
+    flex: none;
+    width: 62vw;
+    max-width: 260px;
+    aspect-ratio: 4 / 3;
+  }
+
+  .hero__dup {
+    display: block;
+  }
+
+  /* Hold still while someone is touching or pointing at it. */
+  .hero__frame:hover .hero__track,
+  .hero__frame:active .hero__track {
+    animation-play-state: paused;
+  }
+}
+
+/* Moves exactly one set (3 photos + 3 gaps) so the second set lines up seamlessly. */
+@keyframes hero-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(calc(-50% - 4px));
+  }
+}
+
+@media (max-width: 560px) and (prefers-reduced-motion: reduce) {
+  .hero__frame {
+    overflow-x: auto;
+  }
+
+  .hero__track {
+    animation: none;
+  }
+
+  .hero__dup {
+    display: none;
   }
 }
 
